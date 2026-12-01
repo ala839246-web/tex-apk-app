@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>محاكي بروتوكولات VoIP التفاعلي</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --card-bg: #1e293b;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --sip-color: #f59e0b;
+            --rtp-color: #10b981;
+            --qos-color: #3b82f6;
+            --danger-color: #ef4444;
+            --border-color: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 950px;
+            width: 100%;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 25px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 15px;
+        }
+
+        header h1 {
+            font-size: 1.8rem;
+            color: #38bdf8;
+            margin-bottom: 8px;
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        /* منطقة الشبكة والمحاكاة */
+        .network-stage {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 30px 20px;
+            position: relative;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+
+        .nodes-wrapper {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            height: 140px;
+        }
+
+        /* خط الشبكة */
+        .network-line {
+            position: absolute;
+            top: 50%;
+            left: 10%;
+            right: 10%;
+            height: 4px;
+            background: var(--border-color);
+            transform: translateY(-50%);
+            z-index: 1;
+        }
+
+        .node {
+            width: 110px;
+            height: 110px;
+            background: #0f172a;
+            border: 3px solid #38bdf8;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 3;
+            text-align: center;
+            padding: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+        }
+
+        .node.router {
+            border-color: var(--qos-color);
+            border-radius: 50%;
+            width: 100px;
+            height: 100px;
+        }
+
+        .node-icon {
+            font-size: 1.8rem;
+            margin-bottom: 5px;
+        }
+
+        .node-title {
+            font-weight: bold;
+            font-size: 0.85rem;
+        }
+
+        .node-ip {
+            font-size: 0.7rem;
+            color: var(--text-muted);
+            direction: ltr;
+            margin-top: 3px;
+        }
+
+        /* الحزم المتحركة */
+        .packet {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            color: #000;
+            z-index: 4;
+            white-space: nowrap;
+            box-shadow: 0 0 15px rgba(255,255,255,0.3);
+            transition: left 0.05s linear;
+            display: none;
+        }
+
+        /* شريط الحالة والمراحل */
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            background: #0f172a;
+            padding: 12px 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            border: 1px solid var(--border-color);
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .status-item {
+            font-size: 0.85rem;
+        }
+
+        .badge {
+            padding: 3px 8px;
+            border-radius: 5px;
+            font-weight: bold;
+            font-size: 0.8rem;
+        }
+
+        .badge-idle { background: #475569; color: white; }
+        .badge-sip { background: var(--sip-color); color: black; }
+        .badge-rtp { background: var(--rtp-color); color: black; }
+        .badge-warn { background: var(--danger-color); color: white; }
+
+        /* أزرار التحكم */
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 12px 16px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+            color: white;
+        }
+
+        button:active { transform: scale(0.97); }
+        button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+        .btn-start { background-color: var(--sip-color); color: #000; }
+        .btn-qos { background-color: var(--qos-color); }
+        .btn-congestion { background-color: #8b5cf6; }
+        .btn-stop { background-color: var(--danger-color); }
+
+        /* لوحة المعلومات والسجل */
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .info-grid { grid-template-columns: 1fr; }
+        }
+
+        .panel {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 15px;
+        }
+
+        .panel h3 {
+            font-size: 1rem;
+            margin-bottom: 10px;
+            color: #38bdf8;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+        }
+
+        #log-box {
+            height: 220px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            background: #0b1120;
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        .log-entry { margin-bottom: 6px; border-bottom: 1px dashed #1e293b; padding-bottom: 4px; }
+        .log-sip { color: var(--sip-color); }
+        .log-rtp { color: var(--rtp-color); }
+        .log-err { color: var(--danger-color); }
+        .log-info { color: #38bdf8; }
+
+        .protocol-card {
+            margin-bottom: 10px;
+            padding: 10px;
+            background: #0f172a;
+            border-radius: 8px;
+            border-right: 4px solid #38bdf8;
+            font-size: 0.85rem;
+            line-height: 1.5;
+        }
+
+        .protocol-card strong { color: #fff; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>محاكي عمل VoIP وبروتوكولات الشبكة</h1>
+        <p>تجربة عملية توضح كيفية تحويل الصوت وانتقاله عبر بروتوكولات SIP و RTP وأهمية QoS</p>
+    </header>
+
+    <!-- مسرح الشبكة -->
+    <div class="network-stage">
+        <div class="nodes-wrapper" id="stage">
+            <div class="network-line"></div>
+
+            <!-- المتصل -->
+            <div class="node">
+                <div class="node-icon">📱</div>
+                <div class="node-title">المتصل (IP Phone)</div>
+                <div class="node-ip">192.168.10.10</div>
+            </div>
+
+            <!-- الراوتر / السويتش -->
+            <div class="node router">
+                <div class="node-icon">🌐</div>
+                <div class="node-title">Router / QoS</div>
+                <div class="node-ip">Voice VLAN 20</div>
+            </div>
+
+            <!-- المستقبل -->
+            <div class="node">
+                <div class="node-icon">🎧</div>
+                <div class="node-title">المستقبل (IP Phone)</div>
+                <div class="node-ip">192.168.20.20</div>
+            </div>
+
+            <!-- الحزمة المتحركة -->
+            <div class="packet" id="packet">SIP INVITE</div>
+        </div>
+
+        <div class="status-bar">
+            <div class="status-item">حالة المكالمة: <span id="call-status" class="badge badge-idle">جاهز (Idle)</span></div>
+            <div class="status-item">البروتوكول النشط: <span id="active-proto">لا يوجد</span></div>
+            <div class="status-item">حالة QoS: <span id="qos-status" style="color: #10b981; font-weight: bold;">مُفعّل (أولوية للصوت)</span></div>
+            <div class="status-item">ضغط الشبكة: <span id="traffic-status">طبيعي</span></div>
+        </div>
+    </div>
+
+    <!-- أزرار التحكم -->
+    <div class="controls">
+        <button class="btn-start" id="btn-start" onclick="startVoIPCall()">1. بدء المكالمة (SIP + RTP)</button>
+        <button class="btn-congestion" id="btn-congestion" onclick="toggleCongestion()" disabled>2. محاكاة ضغط بيانات (Download)</button>
+        <button class="btn-qos" id="btn-qos" onclick="toggleQoS()">3. تبديل حالة QoS</button>
+        <button class="btn-stop" id="btn-stop" onclick="endVoIPCall()" disabled>4. إنهاء المكالمة (SIP BYE)</button>
+    </div>
+
+    <!-- الشرح والسجل -->
+    <div class="info-grid">
+        <div class="panel">
+            <h3>سجل حركة الحزم (Packet Sniffer Log)</h3>
+            <div id="log-box">
+                <div class="log-info">[نظام]: المحاكي جاهز. اضغط على "بدء المكالمة" لمشاهدة عمل البروتوكولات.</div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>ماذا يحدث خلف الكواليس؟</h3>
+            <div class="protocol-card" style="border-color: var(--sip-color);">
+                <strong>1. بروتوكول SIP (Port 5060):</strong><br>
+                مسؤول عن الإشارة (Signaling). يرسل <code>INVITE</code> لطلب المكالمة، ينتظر <code>200 OK</code>، ثم يرسل <code>ACK</code> لبدء التحدث.
+            </div>
+            <div class="protocol-card" style="border-color: var(--rtp-color);">
+                <strong>2. الترميز و RTP (UDP):</strong><br>
+                يحول Codec (مثل G.711) صوتك إلى حزم صغيرة، وينقلها بروتوكول <code>RTP</code> بسرعة دون انتظار إعادة إرسال الحزم الضائعة.
+            </div>
+            <div class="protocol-card" style="border-color: var(--qos-color);">
+                <strong>3. جودة الخدمة (QoS):</strong><br>
+                إذا حدث ضغط تحميل ملفات في الشبكة، يقوم الراوتر بإعطاء حزم الصوت أولوية قصوى حتى لا يتقطع الصوت.
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const packet = document.getElementById('packet');
+    const logBox = document.getElementById('log-box');
+    const callStatus = document.getElementById('call-status');
+    const activeProto = document.getElementById('active-proto');
+    const qosStatus = document.getElementById('qos-status');
+    const trafficStatus = document.getElementById('traffic-status');
+
+    const btnStart = document.getElementById('btn-start');
+    const btnCongestion = document.getElementById('btn-congestion');
+    const btnStop = document.getElementById('btn-stop');
+
+    let isCallActive = false;
+    let isQoSEnabled = true;
+    let isCongested = false;
+    let rtpInterval = null;
+    let packetCounter = 1;
+
+    function addLog(text, type = 'info') {
+        const div = document.createElement('div');
+        div.className = `log-entry log-${type}`;
+        const time = new Date().toLocaleTimeString('en-GB', { hour12: false });
+        div.innerHTML = `[${time}] ${text}`;
+        logBox.appendChild(div);
+        logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    // دالة تحريك الحزمة من نقطة إلى أخرى
+    function animatePacket(label, bgColor, fromPercent, toPercent, duration, callback) {
+        packet.style.display = 'block';
+        packet.textContent = label;
+        packet.style.backgroundColor = bgColor;
+
+        let startTime = null;
+
+        function step(timestamp) {
+            if (!startTime) startTime = timestamp;
+            let progress = (timestamp - startTime) / duration;
+            if (progress > 1) progress = 1;
+
+            let currentPos = fromPercent + (toPercent - fromPercent) * progress;
+            packet.style.left = currentPos + '%';
+
+            if (progress < 1) {
+                requestAnimationFrame(step);
+            } else {
+                if (callback) callback();
+            }
+        }
+        requestAnimationFrame(step);
+    }
+
+    // 1. بدء المكالمة
+    function startVoIPCall() {
+        if (isCallActive) return;
+        isCallActive = true;
+        packetCounter = 1;
+
+        btnStart.disabled = true;
+        btnStop.disabled = false;
+        btnCongestion.disabled = false;
+
+        callStatus.textContent = 'جاري الاتصال (Signaling)';
+        callStatus.className = 'badge badge-sip';
+        activeProto.textContent = 'SIP (UDP/TCP 5060)';
+
+        addLog('Codec: تحويل الصوت التناظري إلى بيانات رقمية (G.711)...', 'info');
+        addLog('SIP -> إرسال طلب SIP INVITE إلى المستقبل...', 'sip');
+
+        // خطوة 1: SIP INVITE (من اليمين 85% إلى اليسار 15% بسبب RTL)
+        animatePacket('SIP: INVITE', '#f59e0b', 85, 15, 1400, () => {
+            if (!isCallActive) return;
+            addLog('SIP <- المستقبل يرد بـ 180 Ringing ثم 200 OK (تم قبول المكالمة).', 'sip');
+
+            // خطوة 2: 200 OK
+            animatePacket('SIP: 200 OK', '#f59e0b', 15, 85, 1400, () => {
+                if (!isCallActive) return;
+                addLog('SIP -> إرسال ACK لتأكيد الجلسة.', 'sip');
+
+                // خطوة 3: ACK
+                animatePacket('SIP: ACK', '#f59e0b', 85, 15, 900, () => {
+                    if (!isCallActive) return;
+                    startRTPStream();
+                });
+            });
+        });
+    }
+
+    // 2. تدفق حزم الصوت RTP
+    function startRTPStream() {
+        callStatus.textContent = 'مكالمة نشطة (Connected)';
+        callStatus.className = 'badge badge-rtp';
+        activeProto.textContent = 'RTP over UDP';
+        addLog('RTP: بدء نقل حزم الصوت الرقمية في الوقت الفعلي...', 'rtp');
+
+        sendSingleRTP();
+        rtpInterval = setInterval(sendSingleRTP, 1100);
+    }
+
+    function sendSingleRTP() {
+        if (!isCallActive) return;
+
+        // حساب التأخير أو فقدان الحزم إذا كان هناك ضغط و QoS مغلق
+        let speed = 800;
+        let dropped = false;
+
+        if (isCongested && !isQoSEnabled) {
+            speed = 1600; // تأخير Jitter
+            if (Math.random() < 0.35) {
+                dropped = true;
+            }
+        }
+
+        if (dropped) {
+            addLog(`تحذير (Packet Loss): ضياع حزمة الصوت RTP #${packetCounter++} بسبب الازدحام وغياب QoS!`, 'err');
+            return;
+        }
+
+        const currentNum = packetCounter++;
+        const label = isCongested && !isQoSEnabled ? `RTP #${currentNum} (بطيء)` : `RTP Audio #${currentNum}`;
+        const color = isCongested && !isQoSEnabled ? '#ef4444' : '#10b981';
+
+        addLog(`RTP -> إرسال حزمة الصوت #${currentNum} عبر الشبكة`, isCongested && !isQoSEnabled ? 'err' : 'rtp');
+
+        animatePacket(label, color, 85, 15, speed, () => {
+            if (isCallActive) packet.style.display = 'none';
+        });
+    }
+
+    // 3. تفعيل/إلغاء QoS
+    function toggleQoS() {
+        isQoSEnabled = !isQoSEnabled;
+        if (isQoSEnabled) {
+            qosStatus.textContent = 'مُفعّل (أولوية للصوت)';
+            qosStatus.style.color = '#10b981';
+            addLog('QoS: تم تفعيل جودة الخدمة. الراوتر يعطي أولوية لحزم RTP.', 'info');
+        } else {
+            qosStatus.textContent = 'معطّل (بدون أولوية)';
+            qosStatus.style.color = '#ef4444';
+            addLog('QoS: تم تعطيل جودة الخدمة! الصوت يعامل كأي بيانات عادية.', 'err');
+        }
+    }
+
+    // 4. محاكاة ضغط الشبكة
+    function toggleCongestion() {
+        isCongested = !isCongested;
+        if (isCongested) {
+            trafficStatus.textContent = 'مزدحم (تحميل ملفات كبيرة)';
+            trafficStatus.style.color = '#f59e0b';
+            btnCongestion.textContent = '2. إيقاف ضغط البيانات';
+            addLog('الشبكة: بدأ تحميل ملفات كبيرة في الشبكة! (اختبر تأثير QoS الآن).', 'sip');
+        } else {
+            trafficStatus.textContent = 'طبيعي';
+            trafficStatus.style.color = '#f8fafc';
+            btnCongestion.textContent = '2. محاكاة ضغط بيانات (Download)';
+            addLog('الشبكة: عادت حركة البيانات إلى وضعها الطبيعي.', 'info');
+        }
+    }
+
+    // 5. إنهاء المكالمة
+    function endVoIPCall() {
+        if (!isCallActive) return;
+        isCallActive = false;
+        clearInterval(rtpInterval);
+
+        btnStart.disabled = false;
+        btnStop.disabled = true;
+        btnCongestion.disabled = true;
+
+        callStatus.textContent = 'جاري الإنهاء...';
+        callStatus.className = 'badge badge-warn';
+        activeProto.textContent = 'SIP BYE';
+
+        addLog('SIP -> إرسال طلب SIP BYE لإغلاق الجلسة...', 'sip');
+
+        animatePacket('SIP: BYE', '#ef4444', 85, 15, 1000, () => {
+            packet.style.display = 'none';
+            callStatus.textContent = 'انتهت المكالمة (Idle)';
+            callStatus.className = 'badge badge-idle';
+            activeProto.textContent = 'لا يوجد';
+            addLog('نظام: تم إغلاق قناة الاتصال بنجاح.', 'info');
+        });
+    }
+</script>
+
+</body>
+  </html>
+  
