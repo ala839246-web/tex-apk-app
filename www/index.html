@@ -1,9 +1,11 @@
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>محاكي بروتوكولات VoIP التفاعلي</title>
+    <title>محاكي بروتوكولات VoIP التفاعلي + JsSIP</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jssip/3.12.0/jssip.min.js"></script>
     <style>
         :root {
             --bg-dark: #0f172a;
@@ -15,6 +17,7 @@
             --qos-color: #3b82f6;
             --danger-color: #ef4444;
             --border-color: #334155;
+            --accent-color: #38bdf8;
         }
 
         * {
@@ -35,26 +38,164 @@
         }
 
         .container {
-            max-width: 950px;
+            max-width: 980px;
             width: 100%;
         }
 
         header {
             text-align: center;
-            margin-bottom: 25px;
+            margin-bottom: 22px;
             border-bottom: 1px solid var(--border-color);
             padding-bottom: 15px;
         }
 
         header h1 {
-            font-size: 1.8rem;
-            color: #38bdf8;
+            font-size: 1.75rem;
+            color: var(--accent-color);
             margin-bottom: 8px;
         }
 
         header p {
             color: var(--text-muted);
             font-size: 0.95rem;
+        }
+
+        /* شريط اختيار الوضع */
+        .mode-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+        }
+
+        .mode-tab {
+            flex: 1;
+            min-width: 200px;
+            padding: 11px 16px;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+            background: var(--card-bg);
+            color: var(--text-muted);
+            font-weight: bold;
+            font-size: 0.92rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .mode-tab.active {
+            background: rgba(56, 189, 248, 0.16);
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+        }
+
+        /* شريط الإعدادات السريع */
+        .config-panel {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin-bottom: 20px;
+            overflow: hidden;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+        }
+
+        .config-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 18px;
+            background: rgba(15, 23, 42, 0.65);
+            cursor: pointer;
+            user-select: none;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .config-header h2 {
+            font-size: 1rem;
+            color: var(--accent-color);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .config-toggle-badge {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            background: #0f172a;
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--border-color);
+        }
+
+        .config-body {
+            padding: 18px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 14px;
+        }
+
+        .config-body.collapsed {
+            display: none;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-group label {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .form-group input,
+        .form-group select {
+            background-color: #0f172a;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 9px 11px;
+            border-radius: 8px;
+            font-size: 0.88rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-group input[dir="ltr"],
+        .form-group select[dir="ltr"] {
+            text-align: left;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            border-color: var(--accent-color);
+        }
+
+        .config-actions {
+            grid-column: 1 / -1;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: flex-start;
+            align-items: center;
+            padding-top: 6px;
+            border-top: 1px dashed var(--border-color);
+        }
+
+        .btn-save {
+            background-color: var(--rtp-color);
+            color: #000;
+        }
+
+        .btn-reset {
+            background-color: #475569;
+            color: #fff;
+        }
+
+        .config-note {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-right: auto;
         }
 
         /* منطقة الشبكة والمحاكاة */
@@ -65,7 +206,7 @@
             padding: 30px 20px;
             position: relative;
             margin-bottom: 20px;
-            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
         }
 
         .nodes-wrapper {
@@ -73,10 +214,9 @@
             justify-content: space-between;
             align-items: center;
             position: relative;
-            height: 140px;
+            height: 145px;
         }
 
-        /* خط الشبكة */
         .network-line {
             position: absolute;
             top: 50%;
@@ -89,10 +229,10 @@
         }
 
         .node {
-            width: 110px;
-            height: 110px;
+            width: 122px;
+            min-height: 118px;
             background: #0f172a;
-            border: 3px solid #38bdf8;
+            border: 3px solid var(--accent-color);
             border-radius: 16px;
             display: flex;
             flex-direction: column;
@@ -101,31 +241,39 @@
             z-index: 3;
             text-align: center;
             padding: 8px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
         }
 
         .node.router {
             border-color: var(--qos-color);
             border-radius: 50%;
-            width: 100px;
-            height: 100px;
+            width: 108px;
+            min-height: 108px;
         }
 
         .node-icon {
-            font-size: 1.8rem;
-            margin-bottom: 5px;
+            font-size: 1.7rem;
+            margin-bottom: 4px;
         }
 
         .node-title {
             font-weight: bold;
-            font-size: 0.85rem;
+            font-size: 0.82rem;
         }
 
         .node-ip {
-            font-size: 0.7rem;
+            font-size: 0.72rem;
             color: var(--text-muted);
             direction: ltr;
             margin-top: 3px;
+            word-break: break-all;
+        }
+
+        .node-ext {
+            font-size: 0.7rem;
+            color: var(--accent-color);
+            margin-top: 2px;
+            direction: ltr;
         }
 
         /* الحزم المتحركة */
@@ -140,7 +288,7 @@
             color: #000;
             z-index: 4;
             white-space: nowrap;
-            box-shadow: 0 0 15px rgba(255,255,255,0.3);
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.3);
             transition: left 0.05s linear;
             display: none;
         }
@@ -177,7 +325,7 @@
         /* أزرار التحكم */
         .controls {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
             gap: 12px;
             margin-bottom: 20px;
         }
@@ -200,6 +348,14 @@
         .btn-qos { background-color: var(--qos-color); }
         .btn-congestion { background-color: #8b5cf6; }
         .btn-stop { background-color: var(--danger-color); }
+        .btn-register { background-color: var(--qos-color); }
+        .btn-call { background-color: var(--rtp-color); color: #000; }
+        .btn-answer { background-color: #22c55e; color: #000; }
+        .btn-mute { background-color: #64748b; }
+
+        .hidden {
+            display: none !important;
+        }
 
         /* لوحة المعلومات والسجل */
         .info-grid {
@@ -210,6 +366,8 @@
 
         @media (max-width: 768px) {
             .info-grid { grid-template-columns: 1fr; }
+            .node { width: 96px; min-height: 98px; }
+            .node.router { width: 88px; min-height: 88px; }
         }
 
         .panel {
@@ -222,16 +380,16 @@
         .panel h3 {
             font-size: 1rem;
             margin-bottom: 10px;
-            color: #38bdf8;
+            color: var(--accent-color);
             border-bottom: 1px solid var(--border-color);
             padding-bottom: 8px;
         }
 
         #log-box {
-            height: 220px;
+            height: 230px;
             overflow-y: auto;
             font-family: monospace;
-            font-size: 0.85rem;
+            font-size: 0.84rem;
             line-height: 1.6;
             background: #0b1120;
             padding: 10px;
@@ -242,28 +400,157 @@
         .log-sip { color: var(--sip-color); }
         .log-rtp { color: var(--rtp-color); }
         .log-err { color: var(--danger-color); }
-        .log-info { color: #38bdf8; }
+        .log-info { color: var(--accent-color); }
 
         .protocol-card {
             margin-bottom: 10px;
             padding: 10px;
             background: #0f172a;
             border-radius: 8px;
-            border-right: 4px solid #38bdf8;
+            border-right: 4px solid var(--accent-color);
             font-size: 0.85rem;
             line-height: 1.5;
         }
 
         .protocol-card strong { color: #fff; }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #10b981;
+            color: #000;
+            font-weight: bold;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-size: 0.88rem;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s;
+            z-index: 50;
+        }
+
+        .toast.show {
+            opacity: 1;
+        }
     </style>
 </head>
 <body>
 
 <div class="container">
     <header>
-        <h1>محاكي عمل VoIP وبروتوكولات الشبكة</h1>
-        <p>تجربة عملية توضح كيفية تحويل الصوت وانتقاله عبر بروتوكولات SIP و RTP وأهمية QoS</p>
+        <h1>محاكي عمل VoIP وبروتوكولات الشبكة + JsSIP</h1>
+        <p>تجربة المحاكاة التعليمية أو الاتصال الصوتي الحقيقي عبر WebRTC و SIP over WebSocket</p>
     </header>
+
+    <!-- اختيار وضع التشغيل -->
+    <div class="mode-tabs">
+        <button type="button" class="mode-tab active" id="tab-sim">🧪 وضع المحاكاة التعليمية (Simulation)</button>
+        <button type="button" class="mode-tab" id="tab-real">📞 وضع الاتصال الحقيقي (JsSIP / WebRTC)</button>
+    </div>
+
+    <!-- لوحة الإعدادات (Configuration) -->
+    <section class="config-panel">
+        <div class="config-header" id="config-toggle">
+            <h2>⚙️ إعدادات الشبكة و SIP (Configuration)</h2>
+            <span class="config-toggle-badge" id="config-toggle-label">إخفاء الإعدادات</span>
+        </div>
+
+        <div id="config-body">
+        <!-- إعدادات المحاكاة -->
+        <div class="config-body" id="config-body-sim">
+            <div class="form-group">
+                <label for="cfg-caller-ip">عنوان IP المتصل (Caller IP)</label>
+                <input type="text" id="cfg-caller-ip" dir="ltr" value="192.168.10.10" placeholder="192.168.10.10">
+            </div>
+            <div class="form-group">
+                <label for="cfg-caller-ext">رقم التحويلة للمتصل (Extension)</label>
+                <input type="text" id="cfg-caller-ext" dir="ltr" value="1001" placeholder="1001">
+            </div>
+            <div class="form-group">
+                <label for="cfg-callee-ip">عنوان IP المستقبل (Callee IP)</label>
+                <input type="text" id="cfg-callee-ip" dir="ltr" value="192.168.20.20" placeholder="192.168.20.20">
+            </div>
+            <div class="form-group">
+                <label for="cfg-callee-ext">رقم التحويلة للمستقبل (Extension)</label>
+                <input type="text" id="cfg-callee-ext" dir="ltr" value="1002" placeholder="1002">
+            </div>
+            <div class="form-group">
+                <label for="cfg-vlan">اسم الشبكة / Voice VLAN</label>
+                <input type="text" id="cfg-vlan" dir="ltr" value="Voice VLAN 20" placeholder="Voice VLAN 20">
+            </div>
+            <div class="form-group">
+                <label for="cfg-sip-server">خادم SIP / النطاق (SIP Domain)</label>
+                <input type="text" id="cfg-sip-server" dir="ltr" value="sip.local" placeholder="sip.local">
+            </div>
+            <div class="form-group">
+                <label for="cfg-sip-port">منفذ SIP (Port)</label>
+                <input type="number" id="cfg-sip-port" dir="ltr" value="5060" min="1" max="65535">
+            </div>
+            <div class="form-group">
+                <label for="cfg-transport">بروتوكول النقل (Transport)</label>
+                <select id="cfg-transport" dir="ltr">
+                    <option value="UDP" selected>UDP (الأكثر شيوعاً)</option>
+                    <option value="TCP">TCP</option>
+                    <option value="TLS">TLS (مشفر)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="cfg-codec">ترميز الصوت (Audio Codec)</label>
+                <select id="cfg-codec" dir="ltr">
+                    <option value="G.711 (64 kbps)" selected>G.711 (64 kbps)</option>
+                    <option value="G.729 (8 kbps)">G.729 (8 kbps)</option>
+                    <option value="Opus (32 kbps)">Opus (32 kbps)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="cfg-loss">نسبة فقدان الحزم عند الازدحام (%)</label>
+                <input type="number" id="cfg-loss" dir="ltr" value="35" min="0" max="90">
+            </div>
+
+            <div class="config-actions">
+                <button type="button" class="btn-save" id="btn-save-cfg">حفظ وتطبيق الإعدادات</button>
+                <button type="button" class="btn-reset" id="btn-reset-cfg">استعادة الافتراضي</button>
+                <span class="config-note">تُطبّق الإعدادات فوراً على المحاكاة وسجل الحزم.</span>
+            </div>
+        </div>
+
+        <!-- إعدادات JsSIP الحقيقية -->
+        <div class="config-body hidden" id="config-body-real">
+            <div class="form-group">
+                <label for="real-wss">رابط WebSocket للسيرفر (WSS URL)</label>
+                <input type="text" id="real-wss" dir="ltr" value="" placeholder="wss://pbx.example.com:8089/ws">
+            </div>
+            <div class="form-group">
+                <label for="real-uri">معرف SIP الخاص بك (SIP URI)</label>
+                <input type="text" id="real-uri" dir="ltr" value="" placeholder="sip:1001@pbx.example.com">
+            </div>
+            <div class="form-group">
+                <label for="real-password">كلمة المرور (SIP Password)</label>
+                <input type="password" id="real-password" dir="ltr" value="" placeholder="••••••••">
+            </div>
+            <div class="form-group">
+                <label for="real-target">الرقم أو العنوان المطلوب (Target SIP URI)</label>
+                <input type="text" id="real-target" dir="ltr" value="" placeholder="sip:1002@pbx.example.com">
+            </div>
+            <div class="form-group">
+                <label for="real-display">الاسم الظاهر (Display Name)</label>
+                <input type="text" id="real-display" dir="ltr" value="VoIP1 User" placeholder="VoIP1 User">
+            </div>
+            <div class="form-group">
+                <label for="real-stun">خادم STUN (لاختراق NAT)</label>
+                <input type="text" id="real-stun" dir="ltr" value="stun:stun.l.google.com:19302" placeholder="stun:stun.l.google.com:19302">
+            </div>
+
+            <div class="config-actions">
+                <button type="button" class="btn-save" id="btn-save-real">حفظ إعدادات JsSIP</button>
+                <span class="config-note">يتطلب سيرفر SIP يدعم WebSocket (WSS) وإذن الميكروفون في الأندرويد.</span>
+            </div>
+        </div>
+        </div>
+    </section>
 
     <!-- مسرح الشبكة -->
     <div class="network-stage">
@@ -274,21 +561,23 @@
             <div class="node">
                 <div class="node-icon">📱</div>
                 <div class="node-title">المتصل (IP Phone)</div>
-                <div class="node-ip">192.168.10.10</div>
+                <div class="node-ip" id="display-caller-ip">192.168.10.10</div>
+                <div class="node-ext" id="display-caller-ext">Ext: 1001</div>
             </div>
 
             <!-- الراوتر / السويتش -->
             <div class="node router">
                 <div class="node-icon">🌐</div>
-                <div class="node-title">Router / QoS</div>
-                <div class="node-ip">Voice VLAN 20</div>
+                <div class="node-title" id="display-router-title">Router / QoS</div>
+                <div class="node-ip" id="display-vlan">Voice VLAN 20</div>
             </div>
 
             <!-- المستقبل -->
             <div class="node">
                 <div class="node-icon">🎧</div>
                 <div class="node-title">المستقبل (IP Phone)</div>
-                <div class="node-ip">192.168.20.20</div>
+                <div class="node-ip" id="display-callee-ip">192.168.20.20</div>
+                <div class="node-ext" id="display-callee-ext">Ext: 1002</div>
             </div>
 
             <!-- الحزمة المتحركة -->
@@ -298,99 +587,333 @@
         <div class="status-bar">
             <div class="status-item">حالة المكالمة: <span id="call-status" class="badge badge-idle">جاهز (Idle)</span></div>
             <div class="status-item">البروتوكول النشط: <span id="active-proto">لا يوجد</span></div>
-            <div class="status-item">حالة QoS: <span id="qos-status" style="color: #10b981; font-weight: bold;">مُفعّل (أولوية للصوت)</span></div>
+            <div class="status-item">حالة QoS / التسجيل: <span id="qos-status" style="color: #10b981; font-weight: bold;">مُفعّل (أولوية للصوت)</span></div>
             <div class="status-item">ضغط الشبكة: <span id="traffic-status">طبيعي</span></div>
         </div>
     </div>
 
-    <!-- أزرار التحكم -->
-    <div class="controls">
-        <button class="btn-start" id="btn-start" onclick="startVoIPCall()">1. بدء المكالمة (SIP + RTP)</button>
-        <button class="btn-congestion" id="btn-congestion" onclick="toggleCongestion()" disabled>2. محاكاة ضغط بيانات (Download)</button>
-        <button class="btn-qos" id="btn-qos" onclick="toggleQoS()">3. تبديل حالة QoS</button>
-        <button class="btn-stop" id="btn-stop" onclick="endVoIPCall()" disabled>4. إنهاء المكالمة (SIP BYE)</button>
+    <!-- أزرار التحكم (وضع المحاكاة) -->
+    <div class="controls" id="controls-sim">
+        <button type="button" class="btn-start" id="btn-start">1. بدء المكالمة (SIP + RTP)</button>
+        <button type="button" class="btn-congestion" id="btn-congestion" disabled>2. محاكاة ضغط بيانات (Download)</button>
+        <button type="button" class="btn-qos" id="btn-qos">3. تبديل حالة QoS</button>
+        <button type="button" class="btn-stop" id="btn-stop" disabled>4. إنهاء المكالمة (SIP BYE)</button>
     </div>
+
+    <!-- أزرار التحكم (وضع JsSIP الحقيقي) -->
+    <div class="controls hidden" id="controls-real">
+        <button type="button" class="btn-register" id="btn-jssip-register">1. اتصال وتسجيل (Register)</button>
+        <button type="button" class="btn-call" id="btn-jssip-call" disabled>2. اتصال هاتفي (Call)</button>
+        <button type="button" class="btn-answer hidden" id="btn-jssip-answer">رد على المكالمة (Answer)</button>
+        <button type="button" class="btn-mute" id="btn-jssip-mute" disabled>كتم الميكروفون (Mute)</button>
+        <button type="button" class="btn-stop" id="btn-jssip-hangup" disabled>إنهاء / قطع (Hangup)</button>
+    </div>
+
+    <audio id="remote-audio" autoplay playsinline></audio>
 
     <!-- الشرح والسجل -->
     <div class="info-grid">
         <div class="panel">
             <h3>سجل حركة الحزم (Packet Sniffer Log)</h3>
             <div id="log-box">
-                <div class="log-info">[نظام]: المحاكي جاهز. اضغط على "بدء المكالمة" لمشاهدة عمل البروتوكولات.</div>
+                <div class="log-info">[نظام]: المحاكي جاهز. اضغط على "بدء المكالمة" أو انتقل إلى وضع JsSIP للاتصال الحقيقي.</div>
             </div>
         </div>
 
         <div class="panel">
             <h3>ماذا يحدث خلف الكواليس؟</h3>
             <div class="protocol-card" style="border-color: var(--sip-color);">
-                <strong>1. بروتوكول SIP (Port 5060):</strong><br>
+                <strong>1. بروتوكول SIP (Port <span id="card-sip-port">5060</span>):</strong><br>
                 مسؤول عن الإشارة (Signaling). يرسل <code>INVITE</code> لطلب المكالمة، ينتظر <code>200 OK</code>، ثم يرسل <code>ACK</code> لبدء التحدث.
             </div>
             <div class="protocol-card" style="border-color: var(--rtp-color);">
-                <strong>2. الترميز و RTP (UDP):</strong><br>
-                يحول Codec (مثل G.711) صوتك إلى حزم صغيرة، وينقلها بروتوكول <code>RTP</code> بسرعة دون انتظار إعادة إرسال الحزم الضائعة.
+                <strong>2. الترميز و RTP (<span id="card-codec">G.711</span>):</strong><br>
+                يحول Codec صوتك إلى حزم صغيرة، وينقلها بروتوكول <code>RTP</code> (أو WebRTC/SRTP في JsSIP) بسرعة في الوقت الفعلي.
             </div>
             <div class="protocol-card" style="border-color: var(--qos-color);">
-                <strong>3. جودة الخدمة (QoS):</strong><br>
-                إذا حدث ضغط تحميل ملفات في الشبكة، يقوم الراوتر بإعطاء حزم الصوت أولوية قصوى حتى لا يتقطع الصوت.
+                <strong>3. جودة الخدمة (QoS) و WebSocket:</strong><br>
+                في الشبكات المحلية يعطي الراوتر أولوية للصوت عبر QoS، وفي تطبيقات الويب/WebView يستخدم <code>JsSIP</code> منفذ <code>WSS</code> لربط المتصفح بسيرفر Asterisk/FreePBX.
             </div>
         </div>
     </div>
 </div>
 
+<div class="toast" id="toast">تم حفظ الإعدادات بنجاح</div>
+
 <script>
+    const DEFAULT_CONFIG = {
+        callerIp: '192.168.10.10',
+        callerExt: '1001',
+        calleeIp: '192.168.20.20',
+        calleeExt: '1002',
+        vlan: 'Voice VLAN 20',
+        sipServer: 'sip.local',
+        sipPort: 5060,
+        transport: 'UDP',
+        codec: 'G.711 (64 kbps)',
+        lossPercent: 35
+    };
+
+    const DEFAULT_REAL_CONFIG = {
+        wssUrl: '',
+        sipUri: '',
+        password: '',
+        targetUri: '',
+        displayName: 'VoIP1 User',
+        stunServer: 'stun:stun.l.google.com:19302'
+    };
+
+    const STORAGE_KEY = 'voip_simulator_config_v1';
+    const REAL_STORAGE_KEY = 'voip_jssip_config_v1';
+
+    let config = { ...DEFAULT_CONFIG };
+    let realConfig = { ...DEFAULT_REAL_CONFIG };
+    let currentMode = 'sim';
+    let isConfigCollapsed = false;
+
     const packet = document.getElementById('packet');
     const logBox = document.getElementById('log-box');
     const callStatus = document.getElementById('call-status');
     const activeProto = document.getElementById('active-proto');
     const qosStatus = document.getElementById('qos-status');
     const trafficStatus = document.getElementById('traffic-status');
+    const toast = document.getElementById('toast');
+    const remoteAudio = document.getElementById('remote-audio');
+
+    const tabSim = document.getElementById('tab-sim');
+    const tabReal = document.getElementById('tab-real');
+    const configBodySim = document.getElementById('config-body-sim');
+    const configBodyReal = document.getElementById('config-body-real');
+    const controlsSim = document.getElementById('controls-sim');
+    const controlsReal = document.getElementById('controls-real');
 
     const btnStart = document.getElementById('btn-start');
     const btnCongestion = document.getElementById('btn-congestion');
+    const btnQos = document.getElementById('btn-qos');
     const btnStop = document.getElementById('btn-stop');
+
+    const btnJsipRegister = document.getElementById('btn-jssip-register');
+    const btnJsipCall = document.getElementById('btn-jssip-call');
+    const btnJsipAnswer = document.getElementById('btn-jssip-answer');
+    const btnJsipMute = document.getElementById('btn-jssip-mute');
+    const btnJsipHangup = document.getElementById('btn-jssip-hangup');
+
+    const configToggle = document.getElementById('config-toggle');
+    const configToggleLabel = document.getElementById('config-toggle-label');
+    const btnSaveCfg = document.getElementById('btn-save-cfg');
+    const btnResetCfg = document.getElementById('btn-reset-cfg');
+    const btnSaveReal = document.getElementById('btn-save-real');
+
+    const inputs = {
+        callerIp: document.getElementById('cfg-caller-ip'),
+        callerExt: document.getElementById('cfg-caller-ext'),
+        calleeIp: document.getElementById('cfg-callee-ip'),
+        calleeExt: document.getElementById('cfg-callee-ext'),
+        vlan: document.getElementById('cfg-vlan'),
+        sipServer: document.getElementById('cfg-sip-server'),
+        sipPort: document.getElementById('cfg-sip-port'),
+        transport: document.getElementById('cfg-transport'),
+        codec: document.getElementById('cfg-codec'),
+        lossPercent: document.getElementById('cfg-loss')
+    };
+
+    const realInputs = {
+        wssUrl: document.getElementById('real-wss'),
+        sipUri: document.getElementById('real-uri'),
+        password: document.getElementById('real-password'),
+        targetUri: document.getElementById('real-target'),
+        displayName: document.getElementById('real-display'),
+        stunServer: document.getElementById('real-stun')
+    };
 
     let isCallActive = false;
     let isQoSEnabled = true;
     let isCongested = false;
     let rtpInterval = null;
+    let animFrameId = null;
     let packetCounter = 1;
+    let toastTimer = null;
+
+    // JsSIP state
+    let ua = null;
+    let currentSession = null;
+    let isRegistered = false;
+    let isMuted = false;
+
+    function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add('show');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
+    }
 
     function addLog(text, type = 'info') {
         const div = document.createElement('div');
         div.className = `log-entry log-${type}`;
         const time = new Date().toLocaleTimeString('en-GB', { hour12: false });
-        div.innerHTML = `[${time}] ${text}`;
+        div.textContent = `[${time}] ${text}`;
         logBox.appendChild(div);
         logBox.scrollTop = logBox.scrollHeight;
     }
 
-    // دالة تحريك الحزمة من نقطة إلى أخرى
+    function loadSavedConfig() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) config = { ...DEFAULT_CONFIG, ...JSON.parse(raw) };
+        } catch (e) {
+            config = { ...DEFAULT_CONFIG };
+        }
+        try {
+            const rawReal = localStorage.getItem(REAL_STORAGE_KEY);
+            if (rawReal) realConfig = { ...DEFAULT_REAL_CONFIG, ...JSON.parse(rawReal) };
+        } catch (e) {
+            realConfig = { ...DEFAULT_REAL_CONFIG };
+        }
+        syncInputsFromConfig();
+        applyConfigToUI();
+    }
+
+    function syncInputsFromConfig() {
+        inputs.callerIp.value = config.callerIp;
+        inputs.callerExt.value = config.callerExt;
+        inputs.calleeIp.value = config.calleeIp;
+        inputs.calleeExt.value = config.calleeExt;
+        inputs.vlan.value = config.vlan;
+        inputs.sipServer.value = config.sipServer;
+        inputs.sipPort.value = config.sipPort;
+        inputs.transport.value = config.transport;
+        inputs.codec.value = config.codec;
+        inputs.lossPercent.value = config.lossPercent;
+
+        realInputs.wssUrl.value = realConfig.wssUrl;
+        realInputs.sipUri.value = realConfig.sipUri;
+        realInputs.password.value = realConfig.password;
+        realInputs.targetUri.value = realConfig.targetUri;
+        realInputs.displayName.value = realConfig.displayName;
+        realInputs.stunServer.value = realConfig.stunServer;
+    }
+
+    function applyConfigToUI() {
+        if (currentMode === 'sim') {
+            document.getElementById('display-caller-ip').textContent = config.callerIp;
+            document.getElementById('display-caller-ext').textContent = `Ext: ${config.callerExt}`;
+            document.getElementById('display-callee-ip').textContent = config.calleeIp;
+            document.getElementById('display-callee-ext').textContent = `Ext: ${config.calleeExt}`;
+            document.getElementById('display-router-title').textContent = 'Router / QoS';
+            document.getElementById('display-vlan').textContent = config.vlan;
+            document.getElementById('card-sip-port').textContent = config.sipPort;
+            document.getElementById('card-codec').textContent = config.codec;
+        } else {
+            document.getElementById('display-caller-ip').textContent = realConfig.sipUri || 'غير مسجل';
+            document.getElementById('display-caller-ext').textContent = realConfig.displayName || 'VoIP1 User';
+            document.getElementById('display-callee-ip').textContent = realConfig.targetUri || 'الهدف غير محدد';
+            document.getElementById('display-callee-ext').textContent = 'WebRTC Peer';
+            document.getElementById('display-router-title').textContent = 'SIP WSS Server';
+            document.getElementById('display-vlan').textContent = realConfig.wssUrl || 'wss://...';
+        }
+    }
+
+    function switchMode(mode) {
+        currentMode = mode;
+        const isSim = mode === 'sim';
+        tabSim.classList.toggle('active', isSim);
+        tabReal.classList.toggle('active', !isSim);
+
+        controlsSim.classList.toggle('hidden', !isSim);
+        controlsReal.classList.toggle('hidden', isSim);
+
+        if (!isConfigCollapsed) {
+            configBodySim.classList.toggle('hidden', !isSim);
+            configBodyReal.classList.toggle('hidden', isSim);
+        }
+
+        if (isSim) {
+            qosStatus.textContent = isQoSEnabled ? 'مُفعّل (أولوية للصوت)' : 'معطّل (بدون أولوية)';
+            qosStatus.style.color = isQoSEnabled ? '#10b981' : '#ef4444';
+        } else {
+            qosStatus.textContent = isRegistered ? 'مسجّل (Registered)' : 'غير مسجّل';
+            qosStatus.style.color = isRegistered ? '#10b981' : '#f59e0b';
+        }
+
+        applyConfigToUI();
+    }
+
+    function saveConfig() {
+        const portVal = parseInt(inputs.sipPort.value, 10);
+        const lossVal = parseInt(inputs.lossPercent.value, 10);
+
+        config = {
+            callerIp: inputs.callerIp.value.trim() || DEFAULT_CONFIG.callerIp,
+            callerExt: inputs.callerExt.value.trim() || DEFAULT_CONFIG.callerExt,
+            calleeIp: inputs.calleeIp.value.trim() || DEFAULT_CONFIG.calleeIp,
+            calleeExt: inputs.calleeExt.value.trim() || DEFAULT_CONFIG.calleeExt,
+            vlan: inputs.vlan.value.trim() || DEFAULT_CONFIG.vlan,
+            sipServer: inputs.sipServer.value.trim() || DEFAULT_CONFIG.sipServer,
+            sipPort: (!isNaN(portVal) && portVal >= 1 && portVal <= 65535) ? portVal : DEFAULT_CONFIG.sipPort,
+            transport: inputs.transport.value || DEFAULT_CONFIG.transport,
+            codec: inputs.codec.value || DEFAULT_CONFIG.codec,
+            lossPercent: (!isNaN(lossVal) && lossVal >= 0 && lossVal <= 90) ? lossVal : DEFAULT_CONFIG.lossPercent
+        };
+
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); } catch (e) {}
+        syncInputsFromConfig();
+        applyConfigToUI();
+        addLog(`إعدادات المحاكاة: ${config.callerExt}@${config.callerIp} → ${config.calleeExt}@${config.calleeIp} (${config.transport}:${config.sipPort})`, 'info');
+        showToast('تم حفظ وتطبيق إعدادات المحاكاة');
+    }
+
+    function resetConfig() {
+        config = { ...DEFAULT_CONFIG };
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        syncInputsFromConfig();
+        applyConfigToUI();
+        addLog('إعدادات: تمت استعادة الإعدادات الافتراضية.', 'info');
+        showToast('تمت استعادة الإعدادات الافتراضية');
+    }
+
+    function saveRealConfig() {
+        realConfig = {
+            wssUrl: realInputs.wssUrl.value.trim(),
+            sipUri: realInputs.sipUri.value.trim(),
+            password: realInputs.password.value,
+            targetUri: realInputs.targetUri.value.trim(),
+            displayName: realInputs.displayName.value.trim() || 'VoIP1 User',
+            stunServer: realInputs.stunServer.value.trim() || DEFAULT_REAL_CONFIG.stunServer
+        };
+        try {
+            // لا نخزن كلمة المرور بشكل دائم إذا أردت، أو نخزنها محلياً للتجربة
+            localStorage.setItem(REAL_STORAGE_KEY, JSON.stringify(realConfig));
+        } catch (e) {}
+        applyConfigToUI();
+        addLog(`JsSIP: تم حفظ إعدادات السيرفر (${realConfig.sipUri || 'بدون URI'})`, 'info');
+        showToast('تم حفظ إعدادات JsSIP');
+    }
+
     function animatePacket(label, bgColor, fromPercent, toPercent, duration, callback) {
+        if (animFrameId) cancelAnimationFrame(animFrameId);
         packet.style.display = 'block';
         packet.textContent = label;
         packet.style.backgroundColor = bgColor;
 
         let startTime = null;
-
         function step(timestamp) {
             if (!startTime) startTime = timestamp;
             let progress = (timestamp - startTime) / duration;
             if (progress > 1) progress = 1;
-
             let currentPos = fromPercent + (toPercent - fromPercent) * progress;
             packet.style.left = currentPos + '%';
 
             if (progress < 1) {
-                requestAnimationFrame(step);
+                animFrameId = requestAnimationFrame(step);
             } else {
+                animFrameId = null;
                 if (callback) callback();
             }
         }
-        requestAnimationFrame(step);
+        animFrameId = requestAnimationFrame(step);
     }
 
-    // 1. بدء المكالمة
+    // === وضع المحاكاة ===
     function startVoIPCall() {
         if (isCallActive) return;
         isCallActive = true;
@@ -402,22 +925,17 @@
 
         callStatus.textContent = 'جاري الاتصال (Signaling)';
         callStatus.className = 'badge badge-sip';
-        activeProto.textContent = 'SIP (UDP/TCP 5060)';
+        activeProto.textContent = `SIP (${config.transport} ${config.sipPort})`;
 
-        addLog('Codec: تحويل الصوت التناظري إلى بيانات رقمية (G.711)...', 'info');
-        addLog('SIP -> إرسال طلب SIP INVITE إلى المستقبل...', 'sip');
+        addLog(`Codec: تحويل الصوت التناظري إلى بيانات رقمية (${config.codec})...`, 'info');
+        addLog(`SIP -> إرسال INVITE sip:${config.calleeExt}@${config.sipServer}:${config.sipPort} من ${config.callerExt} (${config.callerIp})`, 'sip');
 
-        // خطوة 1: SIP INVITE (من اليمين 85% إلى اليسار 15% بسبب RTL)
         animatePacket('SIP: INVITE', '#f59e0b', 85, 15, 1400, () => {
             if (!isCallActive) return;
-            addLog('SIP <- المستقبل يرد بـ 180 Ringing ثم 200 OK (تم قبول المكالمة).', 'sip');
-
-            // خطوة 2: 200 OK
+            addLog(`SIP <- المستقبل (${config.calleeExt}@${config.calleeIp}) يرد بـ 180 Ringing ثم 200 OK.`, 'sip');
             animatePacket('SIP: 200 OK', '#f59e0b', 15, 85, 1400, () => {
                 if (!isCallActive) return;
                 addLog('SIP -> إرسال ACK لتأكيد الجلسة.', 'sip');
-
-                // خطوة 3: ACK
                 animatePacket('SIP: ACK', '#f59e0b', 85, 15, 900, () => {
                     if (!isCallActive) return;
                     startRTPStream();
@@ -426,93 +944,64 @@
         });
     }
 
-    // 2. تدفق حزم الصوت RTP
     function startRTPStream() {
         callStatus.textContent = 'مكالمة نشطة (Connected)';
         callStatus.className = 'badge badge-rtp';
-        activeProto.textContent = 'RTP over UDP';
-        addLog('RTP: بدء نقل حزم الصوت الرقمية في الوقت الفعلي...', 'rtp');
+        activeProto.textContent = `RTP over UDP (${config.codec})`;
+        addLog(`RTP: بدء نقل حزم الصوت الرقمية عبر ${config.vlan}...`, 'rtp');
 
         sendSingleRTP();
+        if (rtpInterval) clearInterval(rtpInterval);
         rtpInterval = setInterval(sendSingleRTP, 1100);
     }
 
     function sendSingleRTP() {
         if (!isCallActive) return;
-
-        // حساب التأخير أو فقدان الحزم إذا كان هناك ضغط و QoS مغلق
         let speed = 800;
         let dropped = false;
-
         if (isCongested && !isQoSEnabled) {
-            speed = 1600; // تأخير Jitter
-            if (Math.random() < 0.35) {
-                dropped = true;
-            }
+            speed = 1600;
+            if (Math.random() < (config.lossPercent / 100)) dropped = true;
         }
-
         if (dropped) {
             addLog(`تحذير (Packet Loss): ضياع حزمة الصوت RTP #${packetCounter++} بسبب الازدحام وغياب QoS!`, 'err');
             return;
         }
-
         const currentNum = packetCounter++;
         const label = isCongested && !isQoSEnabled ? `RTP #${currentNum} (بطيء)` : `RTP Audio #${currentNum}`;
         const color = isCongested && !isQoSEnabled ? '#ef4444' : '#10b981';
-
-        addLog(`RTP -> إرسال حزمة الصوت #${currentNum} عبر الشبكة`, isCongested && !isQoSEnabled ? 'err' : 'rtp');
-
+        addLog(`RTP -> إرسال حزمة الصوت #${currentNum} (${config.callerIp} → ${config.calleeIp})`, isCongested && !isQoSEnabled ? 'err' : 'rtp');
         animatePacket(label, color, 85, 15, speed, () => {
             if (isCallActive) packet.style.display = 'none';
         });
     }
 
-    // 3. تفعيل/إلغاء QoS
     function toggleQoS() {
         isQoSEnabled = !isQoSEnabled;
-        if (isQoSEnabled) {
-            qosStatus.textContent = 'مُفعّل (أولوية للصوت)';
-            qosStatus.style.color = '#10b981';
-            addLog('QoS: تم تفعيل جودة الخدمة. الراوتر يعطي أولوية لحزم RTP.', 'info');
-        } else {
-            qosStatus.textContent = 'معطّل (بدون أولوية)';
-            qosStatus.style.color = '#ef4444';
-            addLog('QoS: تم تعطيل جودة الخدمة! الصوت يعامل كأي بيانات عادية.', 'err');
-        }
+        qosStatus.textContent = isQoSEnabled ? 'مُفعّل (أولوية للصوت)' : 'معطّل (بدون أولوية)';
+        qosStatus.style.color = isQoSEnabled ? '#10b981' : '#ef4444';
+        addLog(isQoSEnabled ? `QoS: تم تفعيل جودة الخدمة على ${config.vlan}.` : 'QoS: تم تعطيل جودة الخدمة!', isQoSEnabled ? 'info' : 'err');
     }
 
-    // 4. محاكاة ضغط الشبكة
     function toggleCongestion() {
         isCongested = !isCongested;
-        if (isCongested) {
-            trafficStatus.textContent = 'مزدحم (تحميل ملفات كبيرة)';
-            trafficStatus.style.color = '#f59e0b';
-            btnCongestion.textContent = '2. إيقاف ضغط البيانات';
-            addLog('الشبكة: بدأ تحميل ملفات كبيرة في الشبكة! (اختبر تأثير QoS الآن).', 'sip');
-        } else {
-            trafficStatus.textContent = 'طبيعي';
-            trafficStatus.style.color = '#f8fafc';
-            btnCongestion.textContent = '2. محاكاة ضغط بيانات (Download)';
-            addLog('الشبكة: عادت حركة البيانات إلى وضعها الطبيعي.', 'info');
-        }
+        trafficStatus.textContent = isCongested ? 'مزدحم (تحميل ملفات كبيرة)' : 'طبيعي';
+        trafficStatus.style.color = isCongested ? '#f59e0b' : '#f8fafc';
+        btnCongestion.textContent = isCongested ? '2. إيقاف ضغط البيانات' : '2. محاكاة ضغط بيانات (Download)';
+        addLog(isCongested ? 'الشبكة: بدأ تحميل ملفات كبيرة في الشبكة!' : 'الشبكة: عادت حركة البيانات إلى وضعها الطبيعي.', isCongested ? 'sip' : 'info');
     }
 
-    // 5. إنهاء المكالمة
     function endVoIPCall() {
         if (!isCallActive) return;
         isCallActive = false;
-        clearInterval(rtpInterval);
-
+        if (rtpInterval) { clearInterval(rtpInterval); rtpInterval = null; }
         btnStart.disabled = false;
         btnStop.disabled = true;
         btnCongestion.disabled = true;
-
         callStatus.textContent = 'جاري الإنهاء...';
         callStatus.className = 'badge badge-warn';
         activeProto.textContent = 'SIP BYE';
-
-        addLog('SIP -> إرسال طلب SIP BYE لإغلاق الجلسة...', 'sip');
-
+        addLog(`SIP -> إرسال طلب SIP BYE (${config.transport}:${config.sipPort}) لإغلاق الجلسة...`, 'sip');
         animatePacket('SIP: BYE', '#ef4444', 85, 15, 1000, () => {
             packet.style.display = 'none';
             callStatus.textContent = 'انتهت المكالمة (Idle)';
@@ -521,8 +1010,266 @@
             addLog('نظام: تم إغلاق قناة الاتصال بنجاح.', 'info');
         });
     }
+
+    // === وضع JsSIP الحقيقي ===
+    function attachSessionMedia(session) {
+        if (!session.connection) return;
+        session.connection.addEventListener('track', (ev) => {
+            if (ev.streams && ev.streams[0]) {
+                remoteAudio.srcObject = ev.streams[0];
+            } else {
+                const stream = new MediaStream();
+                stream.addTrack(ev.track);
+                remoteAudio.srcObject = stream;
+            }
+        });
+    }
+
+    function bindSessionEvents(session, direction) {
+        currentSession = session;
+        btnJsipHangup.disabled = false;
+        btnJsipMute.disabled = false;
+        btnJsipCall.disabled = true;
+
+        if (session.connection) {
+            attachSessionMedia(session);
+        } else {
+            session.on('peerconnection', (e) => {
+                e.peerconnection.addEventListener('track', (ev) => {
+                    if (ev.streams && ev.streams[0]) {
+                        remoteAudio.srcObject = ev.streams[0];
+                    }
+                });
+            });
+        }
+
+        session.on('progress', () => {
+            callStatus.textContent = direction === 'outgoing' ? 'جاري الرنين (Ringing)' : 'مكالمة واردة...';
+            callStatus.className = 'badge badge-sip';
+            activeProto.textContent = 'SIP / WSS (180 Ringing)';
+            addLog('JsSIP <- 180 Ringing', 'sip');
+            animatePacket('SIP: 180 Ringing', '#f59e0b', 15, 85, 900);
+        });
+
+        session.on('confirmed', () => {
+            callStatus.textContent = 'مكالمة حقيقية نشطة';
+            callStatus.className = 'badge badge-rtp';
+            activeProto.textContent = 'WebRTC / SRTP';
+            btnJsipAnswer.classList.add('hidden');
+            addLog('JsSIP: تم تأكيد المكالمة وفتح قناة الصوت الحقيقية (WebRTC).', 'rtp');
+            animatePacket('WebRTC Audio', '#10b981', 85, 15, 800, () => { packet.style.display = 'none'; });
+        });
+
+        session.on('ended', (e) => {
+            addLog(`JsSIP: انتهت المكالمة (${e.cause || 'Terminated'}).`, 'info');
+            resetJsipCallUI();
+        });
+
+        session.on('failed', (e) => {
+            addLog(`JsSIP خطأ: فشل الاتصال (${e.cause || 'Failed'}).`, 'err');
+            resetJsipCallUI();
+        });
+    }
+
+    function resetJsipCallUI() {
+        currentSession = null;
+        isMuted = false;
+        btnJsipMute.textContent = 'كتم الميكروفون (Mute)';
+        btnJsipMute.disabled = true;
+        btnJsipHangup.disabled = true;
+        btnJsipAnswer.classList.add('hidden');
+        btnJsipCall.disabled = !isRegistered;
+        callStatus.textContent = isRegistered ? 'جاهز للاتصال' : 'غير متصل';
+        callStatus.className = 'badge badge-idle';
+        activeProto.textContent = isRegistered ? 'SIP over WSS' : 'لا يوجد';
+        packet.style.display = 'none';
+        if (remoteAudio.srcObject) {
+            remoteAudio.srcObject = null;
+        }
+    }
+
+    function registerJsip() {
+        saveRealConfig();
+
+        if (typeof window.JsSIP === 'undefined') {
+            addLog('خطأ: مكتبة JsSIP لم يتم تحميلها (تأكد من الاتصال بالإنترنت أو تضمين المكتبة محلياً).', 'err');
+            showToast('تعذر تحميل مكتبة JsSIP');
+            return;
+        }
+
+        if (ua) {
+            ua.stop();
+            ua = null;
+            isRegistered = false;
+            btnJsipRegister.textContent = '1. اتصال وتسجيل (Register)';
+            qosStatus.textContent = 'غير مسجّل';
+            qosStatus.style.color = '#f59e0b';
+            resetJsipCallUI();
+            addLog('JsSIP: تم قطع الاتصال بالسيرفر.', 'info');
+            return;
+        }
+
+        if (!realConfig.wssUrl || !realConfig.sipUri) {
+            addLog('تنبيه: أدخل رابط WebSocket (wss://...) و SIP URI في الإعدادات أولاً.', 'err');
+            showToast('يرجى إدخال بيانات السيرفر أولاً');
+            return;
+        }
+
+        try {
+            const socket = new window.JsSIP.WebSocketInterface(realConfig.wssUrl);
+            const configuration = {
+                sockets: [socket],
+                uri: realConfig.sipUri,
+                password: realConfig.password,
+                display_name: realConfig.displayName,
+                register: true
+            };
+
+            ua = new window.JsSIP.UA(configuration);
+
+            ua.on('connecting', () => addLog(`JsSIP: جاري الاتصال بـ ${realConfig.wssUrl}...`, 'info'));
+            ua.on('connected', () => addLog('JsSIP: تم فتح اتصال WebSocket بنجاح.', 'sip'));
+            ua.on('disconnected', () => {
+                isRegistered = false;
+                qosStatus.textContent = 'منقطع';
+                qosStatus.style.color = '#ef4444';
+                addLog('JsSIP: انقطع اتصال WebSocket.', 'err');
+                resetJsipCallUI();
+            });
+
+            ua.on('registered', () => {
+                isRegistered = true;
+                btnJsipRegister.textContent = '1. قطع الاتصال (Disconnect)';
+                btnJsipCall.disabled = false;
+                qosStatus.textContent = 'مسجّل (Registered)';
+                qosStatus.style.color = '#10b981';
+                callStatus.textContent = 'جاهز للاتصال';
+                activeProto.textContent = 'SIP over WSS';
+                addLog(`JsSIP: تم تسجيل الحساب ${realConfig.sipUri} بنجاح!`, 'rtp');
+                showToast('تم التسجيل في السيرفر بنجاح');
+            });
+
+            ua.on('registrationFailed', (e) => {
+                isRegistered = false;
+                qosStatus.textContent = 'فشل التسجيل';
+                qosStatus.style.color = '#ef4444';
+                addLog(`JsSIP فشل التسجيل: ${e.cause || 'تحقق من البيانات والشهادة SSL'}`, 'err');
+            });
+
+            ua.on('newRTCSession', (data) => {
+                const session = data.session;
+                if (data.originator === 'remote') {
+                    const caller = session.remote_identity ? session.remote_identity.uri.toString() : 'مجهول';
+                    addLog(`JsSIP <- مكالمة واردة من ${caller}`, 'sip');
+                    callStatus.textContent = 'مكالمة واردة!';
+                    callStatus.className = 'badge badge-sip';
+                    btnJsipAnswer.classList.remove('hidden');
+                    bindSessionEvents(session, 'incoming');
+                }
+            });
+
+            ua.start();
+        } catch (err) {
+            addLog(`JsSIP خطأ في التهيئة: ${err.message}`, 'err');
+        }
+    }
+
+    function makeRealCall() {
+        saveRealConfig();
+        if (!ua || !isRegistered) {
+            addLog('تنبيه: يجب التسجيل في السيرفر أولاً.', 'err');
+            return;
+        }
+        if (!realConfig.targetUri) {
+            addLog('تنبيه: أدخل عنوان الهدف (Target SIP URI) في الإعدادات.', 'err');
+            showToast('أدخل عنوان الهدف أولاً');
+            return;
+        }
+
+        const options = {
+            mediaConstraints: { audio: true, video: false },
+            pcConfig: {
+                iceServers: realConfig.stunServer ? [{ urls: [realConfig.stunServer] }] : []
+            }
+        };
+
+        try {
+            addLog(`JsSIP -> إرسال INVITE حقيقي إلى ${realConfig.targetUri}...`, 'sip');
+            const session = ua.call(realConfig.targetUri, options);
+            bindSessionEvents(session, 'outgoing');
+        } catch (err) {
+            addLog(`خطأ أثناء بدء المكالمة: ${err.message}`, 'err');
+        }
+    }
+
+    function answerRealCall() {
+        if (!currentSession) return;
+        currentSession.answer({
+            mediaConstraints: { audio: true, video: false },
+            pcConfig: {
+                iceServers: realConfig.stunServer ? [{ urls: [realConfig.stunServer] }] : []
+            }
+        });
+        btnJsipAnswer.classList.add('hidden');
+        addLog('JsSIP -> تم الرد على المكالمة.', 'rtp');
+    }
+
+    function toggleMute() {
+        if (!currentSession) return;
+        if (isMuted) {
+            currentSession.unmute({ audio: true });
+            isMuted = false;
+            btnJsipMute.textContent = 'كتم الميكروفون (Mute)';
+            addLog('JsSIP: تم إلغاء كتم الميكروفون.', 'info');
+        } else {
+            currentSession.mute({ audio: true });
+            isMuted = true;
+            btnJsipMute.textContent = 'إلغاء الكتم (Unmute)';
+            addLog('JsSIP: تم كتم الميكروفون.', 'sip');
+        }
+    }
+
+    function hangupRealCall() {
+        if (currentSession) {
+            currentSession.terminate();
+            addLog('JsSIP -> إرسال BYE لإنهاء المكالمة.', 'sip');
+        }
+    }
+
+    // ربط الأحداث
+    tabSim.addEventListener('click', () => switchMode('sim'));
+    tabReal.addEventListener('click', () => switchMode('real'));
+
+    configToggle.addEventListener('click', () => {
+        isConfigCollapsed = !isConfigCollapsed;
+        configToggleLabel.textContent = isConfigCollapsed ? 'إظهار الإعدادات' : 'إخفاء الإعدادات';
+        if (isConfigCollapsed) {
+            configBodySim.classList.add('collapsed');
+            configBodyReal.classList.add('collapsed');
+        } else {
+            configBodySim.classList.remove('collapsed');
+            configBodyReal.classList.remove('collapsed');
+        }
+    });
+
+    btnSaveCfg.addEventListener('click', saveConfig);
+    btnResetCfg.addEventListener('click', resetConfig);
+    btnSaveReal.addEventListener('click', saveRealConfig);
+
+    btnStart.addEventListener('click', startVoIPCall);
+    btnCongestion.addEventListener('click', toggleCongestion);
+    btnQos.addEventListener('click', toggleQoS);
+    btnStop.addEventListener('click', endVoIPCall);
+
+    btnJsipRegister.addEventListener('click', registerJsip);
+    btnJsipCall.addEventListener('click', makeRealCall);
+    btnJsipAnswer.addEventListener('click', answerRealCall);
+    btnJsipMute.addEventListener('click', toggleMute);
+    btnJsipHangup.addEventListener('click', hangupRealCall);
+
+    loadSavedConfig();
 </script>
 
 </body>
-  </html>
-  
+</html>
+```
