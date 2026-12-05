@@ -15,6 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - uses: gradle/actions/setup-gradle@v4
       - run: npm install
       - run: npx cap add android && npx cap copy android
       - name: Add Microphone Permissions
@@ -31,7 +32,7 @@ jobs:
           s = s.replace('<application', ins + '    <application', 1)
           open(p, 'w').write(s)
           "
-      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug --max-workers=2 --no-daemon
       - uses: actions/upload-artifact@v4
         with:
           name: tex-app-debug
