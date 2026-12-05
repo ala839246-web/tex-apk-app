@@ -29,7 +29,7 @@ jobs:
               'android.permission.MODIFY_AUDIO_SETTINGS'
           ]
           ins = ''.join(f'    <uses-permission android:name=\"{x}\" />\n' for x in perms if x not in s)
-          s = s.replace('<application', ins + '    <application', 1)
+          s = s.replace('<application', ins + '    <application android:usesCleartextTraffic=\"true\"', 1)
           open(p, 'w').write(s)
           "
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug --max-workers=2 --no-daemon
