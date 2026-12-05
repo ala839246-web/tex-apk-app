@@ -1,5 +1,9 @@
 {
-  "appId": "com.example.texapp",
-  "appName": "TexApp",
-  "webDir": "www"
+  "appId": "com.voip1.app",
+  "appName": "VoIP1",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  }
 }
