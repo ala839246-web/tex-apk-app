@@ -17,6 +17,20 @@ jobs:
           node-version: '20'
       - run: npm install
       - run: npx cap add android && npx cap copy android
+      - name: Add Microphone Permissions
+        run: |
+          python3 -c "
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          perms = [
+              'android.permission.INTERNET',
+              'android.permission.RECORD_AUDIO',
+              'android.permission.MODIFY_AUDIO_SETTINGS'
+          ]
+          ins = ''.join(f'    <uses-permission android:name=\"{x}\" />\n' for x in perms if x not in s)
+          s = s.replace('<application', ins + '    <application', 1)
+          open(p, 'w').write(s)
+          "
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
