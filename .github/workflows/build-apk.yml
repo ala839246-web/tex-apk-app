@@ -17,6 +17,8 @@ jobs:
           node-version: '20'
       - uses: gradle/actions/setup-gradle@v4
       - run: npm install
+      - name: Download JsSIP for Offline Use
+        run: curl -L -o www/jssip.min.js https://cdnjs.cloudflare.com/ajax/libs/jssip/3.12.0/jssip.min.js
       - run: npx cap add android && npx cap copy android
       - name: Add Microphone Permissions
         run: |
