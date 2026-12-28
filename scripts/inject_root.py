@@ -8,7 +8,6 @@ if not java_files:
 main_path = java_files[0]
 pkg_dir = os.path.dirname(main_path)
 
-# استخراج اسم الحزمة تلقائياً
 pkg_name = "com.voip1.app"
 with open(main_path, "r", encoding="utf-8") as f:
     for line in f:
@@ -17,36 +16,52 @@ with open(main_path, "r", encoding="utf-8") as f:
             pkg_name = line[len("package "):-1].strip()
             break
 
-# 1) إنشاء خدمة الأيقونة العائمة (إيموجي + لوحة أوامر Root)
 service_java = f"""package {pkg_name};
 
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.Locale;
 
 public class FloatingOverlayService extends Service {{
     private WindowManager wm;
     private View bubbleView;
     private LinearLayout panelView;
     private boolean panelOpen = false;
+    private boolean voiceLoopActive = false;
+    private SpeechRecognizer speechRecognizer;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private TextView statusText;
 
     @Override
     public void onCreate() {{
@@ -54,6 +69,7 @@ public class FloatingOverlayService extends Service {{
         startForegroundCompat();
         wm = (WindowManager) getSystemService(WINDOW_SERVICE);
         createBubble();
+        initSpeech();
     }}
 
     private void startForegroundCompat() {{
@@ -69,7 +85,7 @@ public class FloatingOverlayService extends Service {{
             ? new Notification.Builder(this, channelId)
             : new Notification.Builder(this);
         nb.setContentTitle("ala ladj")
-          .setContentText("الأيقونة العائمة نشطة")
+          .setContentText("الأيقونة العائمة والتحكم الصوتي نشطان")
           .setSmallIcon(android.R.drawable.ic_menu_compass);
         startForeground(101, nb.build());
     }}
@@ -78,6 +94,94 @@ public class FloatingOverlayService extends Service {{
         return (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             : WindowManager.LayoutParams.TYPE_PHONE;
+    }}
+
+    private void initSpeech() {{
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) return;
+        speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        speechRecognizer.setRecognitionListener(new RecognitionListener() {{
+            @Override public void onReadyForSpeech(Bundle params) {{ setStatus("🎙️ استمع..."); }}
+            @Override public void onBeginningOfSpeech() {{ setStatus("🗣️ يتحدث..."); }}
+            @Override public void onRmsChanged(float rmsdB) {{}}
+            @Override public void onBufferReceived(byte[] buffer) {{}}
+            @Override public void onEndOfSpeech() {{ setStatus("⏳ تحليل..."); }}
+            @Override public void onError(int error) {{
+                setStatus("⚠️ خطأ صوت " + error);
+                if (voiceLoopActive) handler.postDelayed(() -> startListeningOnce(), 1200);
+            }}
+            @Override public void onResults(Bundle results) {{
+                ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (matches != null && !matches.isEmpty()) {{
+                    String cmd = matches.get(0);
+                    setStatus("أمر: " + cmd);
+                    handleVoiceCommand(cmd);
+                }}
+                if (voiceLoopActive) handler.postDelayed(() -> startListeningOnce(), 700);
+            }}
+            @Override public void onPartialResults(Bundle partialResults) {{}}
+            @Override public void onEvent(int eventType, Bundle params) {{}}
+        }});
+    }}
+
+    private void startListeningOnce() {{
+        if (speechRecognizer == null) initSpeech();
+        if (speechRecognizer == null) return;
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-DZ");
+        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        try {{
+            speechRecognizer.cancel();
+            speechRecognizer.startListening(intent);
+        }} catch (Exception e) {{
+            toast("فشل تشغيل الميكروفون: " + e.getMessage());
+        }}
+    }}
+
+    private void handleVoiceCommand(String raw) {{
+        String text = raw.trim();
+        String lower = text.toLowerCase(Locale.ROOT);
+
+        if (lower.contains("github") || text.contains("جيت هب") || text.contains("قت هوب")) {{
+            runRoot("am start -a android.intent.action.VIEW -d \\"https://github.com\\"");
+        }} else if (text.contains("إعدادات") || text.contains("اعدادات")) {{
+            runRoot("am start -a android.settings.SETTINGS");
+        }} else if (text.startsWith("اتصل ") || text.startsWith("اتصل ب") || lower.startsWith("call ")) {{
+            String digits = text.replaceAll("[^0-9+]", "");
+            if (!digits.isEmpty()) {{
+                runRoot("am start -a android.intent.action.CALL -d tel:" + digits);
+            }} else {{
+                toast("اذكر رقم الهاتف بعد كلمة اتصل");
+            }}
+        }} else if (text.startsWith("اكتب ") || text.startsWith("أكتب ") || text.contains("انسخ ")) {{
+            String content = text.replaceFirst("^(اكتب|أكتب|انسخ)\\s*(بـ|ب)?\\s*", "");
+            copyAndPaste(content);
+        }} else if (text.contains("انقر") || text.contains("اضغط")) {{
+            runRoot("input tap 540 1200");
+        }} else if (text.contains("حلزوني") || text.contains("اسحب")) {{
+            runRoot("input swipe 500 800 500 400 200 && input swipe 500 400 800 400 200");
+        }} else if (text.contains("رجوع")) {{
+            runRoot("input keyevent 4");
+        }} else if (text.startsWith("نفذ ")) {{
+            runRoot(text.replaceFirst("^نفذ\\s+", ""));
+        }} else {{
+            copyToClipboard(text);
+            toast("تم نسخ النص: " + text);
+        }}
+    }}
+
+    private void copyToClipboard(String text) {{
+        handler.post(() -> {{
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null) {{
+                cm.setPrimaryClip(ClipData.newPlainText("ala_cmd", text));
+            }}
+        }});
+    }}
+
+    private void copyAndPaste(String text) {{
+        copyToClipboard(text);
+        handler.postDelayed(() -> runRoot("input keyevent 279"), 350);
     }}
 
     private void createBubble() {{
@@ -151,10 +255,42 @@ public class FloatingOverlayService extends Service {{
         box.setPadding(dp(10), dp(10), dp(10), dp(10));
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(12));
-        bg.setColor(Color.parseColor("#E60b0f19"));
+        bg.setColor(Color.parseColor("#F00b0f19"));
         bg.setStroke(2, Color.parseColor("#00e5ff"));
         box.setBackground(bg);
 
+        statusText = new TextView(this);
+        statusText.setText(voiceLoopActive ? "🎙️ وضع الصوت المستمر: مفعل" : "جاهز للأوامر");
+        statusText.setTextColor(Color.parseColor("#00e676"));
+        statusText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        box.addView(statusText);
+
+        EditText cmdInput = new EditText(this);
+        cmdInput.setHint("أمر / نص / رقم اتصال...");
+        cmdInput.setTextColor(Color.WHITE);
+        cmdInput.setHintTextColor(Color.GRAY);
+        cmdInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        cmdInput.setInputType(InputType.TYPE_CLASS_TEXT);
+        box.addView(cmdInput);
+
+        box.addView(makeBtn(voiceLoopActive ? "إيقاف الصوت المستمر" : "تشغيل الصوت المستمر 🎙️", () -> {{
+            voiceLoopActive = !voiceLoopActive;
+            if (voiceLoopActive) {{
+                setStatus("🎙️ وضع الصوت المستمر: مفعل");
+                startListeningOnce();
+            }} else {{
+                setStatus("تم إيقاف الصوت");
+                if (speechRecognizer != null) speechRecognizer.stopListening();
+            }}
+            togglePanel(x, y);
+        }}));
+
+        box.addView(makeBtn("تنفيذ الأمر المكتوب", () -> {{
+            String val = cmdInput.getText().toString().trim();
+            if (!val.isEmpty()) handleVoiceCommand(val);
+        }}));
+
+        box.addView(makeBtn("فتح GitHub", () -> runRoot("am start -a android.intent.action.VIEW -d \\"https://github.com\\"")));
         box.addView(makeBtn("نقرة وسط (Game)", () -> runRoot("input tap 540 1200")));
         box.addView(makeBtn("سحب حلزوني", () -> runRoot("input swipe 500 800 500 400 200 && input swipe 500 400 800 400 200")));
         box.addView(makeBtn("رجوع Back", () -> runRoot("input keyevent 4")));
@@ -166,11 +302,14 @@ public class FloatingOverlayService extends Service {{
             }}
             togglePanel(0, 0);
         }}));
-        box.addView(makeBtn("إخفاء الأيقونة", () -> stopSelf()));
+        box.addView(makeBtn("إخفاء الأيقونة", () -> {{
+            voiceLoopActive = false;
+            stopSelf();
+        }}));
 
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(
-            dp(190), WindowManager.LayoutParams.WRAP_CONTENT, overlayType(),
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            dp(220), WindowManager.LayoutParams.WRAP_CONTENT, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         );
         p.gravity = Gravity.TOP | Gravity.START;
@@ -182,12 +321,18 @@ public class FloatingOverlayService extends Service {{
         panelOpen = true;
     }}
 
+    private void setStatus(String s) {{
+        handler.post(() -> {{
+            if (statusText != null) statusText.setText(s);
+        }});
+    }}
+
     private Button makeBtn(String label, Runnable action) {{
         Button b = new Button(this);
         b.setText(label);
         b.setTextColor(Color.parseColor("#00e5ff"));
         b.setBackgroundColor(Color.parseColor("#131b2e"));
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
         );
@@ -211,9 +356,12 @@ public class FloatingOverlayService extends Service {{
             }} catch (Exception e) {{
                 out = "ERR: " + e.getMessage();
             }}
-            final String msg = out;
-            bubbleView.post(() -> Toast.makeText(this, msg, Toast.LENGTH_SHORT).show());
+            toast(out);
         }}).start();
+    }}
+
+    private void toast(String msg) {{
+        handler.post(() -> Toast.makeText(this, msg, Toast.LENGTH_SHORT).show());
     }}
 
     private int dp(int v) {{
@@ -224,6 +372,10 @@ public class FloatingOverlayService extends Service {{
 
     @Override
     public void onDestroy() {{
+        voiceLoopActive = false;
+        if (speechRecognizer != null) {{
+            try {{ speechRecognizer.destroy(); }} catch (Exception ignored) {{}}
+        }}
         if (panelView != null) {{
             try {{ wm.removeView(panelView); }} catch (Exception ignored) {{}}
         }}
@@ -242,7 +394,6 @@ service_path = os.path.join(pkg_dir, "FloatingOverlayService.java")
 with open(service_path, "w", encoding="utf-8") as f:
     f.write(service_java)
 
-# 2) تحديث MainActivity.java مع إضافة دالة startOverlay() للجسر
 main_java = f"""package {pkg_name};
 
 import android.content.Intent;
@@ -339,13 +490,15 @@ public class MainActivity extends BridgeActivity {{
 with open(main_path, "w", encoding="utf-8") as f:
     f.write(main_java)
 
-# 3) تسجيل الخدمة داخل AndroidManifest.xml
 for manifest in glob.glob("android/**/AndroidManifest.xml", recursive=True):
     txt = open(manifest, "r", encoding="utf-8").read()
+    perm = '<uses-permission android:name="android.permission.CALL_PHONE" />'
+    if perm not in txt and "<application" in txt:
+        txt = txt.replace("<application", perm + "\n    <application", 1)
     svc_tag = f'<service android:name="{pkg_name}.FloatingOverlayService" android:exported="false" android:foregroundServiceType="dataSync" />'
     if "FloatingOverlayService" not in txt and "</application>" in txt:
         txt = txt.replace("</application>", "    " + svc_tag + "\n    </application>", 1)
-        open(manifest, "w", encoding="utf-8").write(txt)
-        print("Registered service in:", manifest)
+    open(manifest, "w", encoding="utf-8").write(txt)
+    print("Updated manifest:", manifest)
 
-print("Injected overlay + root bridge for package:", pkg_name)
+print("Injected voice-enabled overlay + root bridge for package:", pkg_name)
