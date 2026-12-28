@@ -186,6 +186,7 @@
             <button class="action-btn" onclick="executeCommand('افتح جيت هب')">فتح GitHub</button>
             <button class="action-btn" onclick="executeCommand('حرك الماوس')">تحريك حلزوني</button>
             <button class="action-btn" onclick="checkRoot(true)">فحص صلاحية Root</button>
+            <button class="action-btn" style="grid-column: span 2;" onclick="startFloatingIcon()">أيقونة عائمة ⚡</button>
         </div>
     </div>
 
@@ -267,6 +268,15 @@
                 }
             } else {
                 log('SIMULATED (أضف الجسر في الـ APK للتنفيذ الفعلي)');
+            }
+        }
+
+        function startFloatingIcon() {
+            if (window.AndroidRoot && typeof window.AndroidRoot.startOverlay === 'function') {
+                const res = window.AndroidRoot.startOverlay();
+                log('OVERLAY: ' + res);
+            } else {
+                log('WARN: startOverlay غير متوفر في هذا البناء');
             }
         }
 
