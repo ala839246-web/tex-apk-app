@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>تطبيق علاء - تحكم كامل (Root)</title>
+    <title>ala ladj - تحكم ذكي (Gemini + Root)</title>
     <style>
         :root {
             --bg: #0b0f19;
@@ -14,163 +14,61 @@
             --text: #e2e8f0;
             --muted: #94a3b8;
         }
-
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-
         body {
-            background: var(--bg);
-            color: var(--text);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 18px;
-            overflow-x: hidden;
+            background: var(--bg); color: var(--text); min-height: 100vh;
+            display: flex; flex-direction: column; align-items: center; padding: 18px; overflow-x: hidden;
         }
-
-        header {
-            width: 100%;
-            max-width: 500px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 18px;
-        }
-
+        header { width: 100%; max-width: 500px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
         h1 { font-size: 1.2rem; color: var(--accent); }
-
         .badge {
-            font-size: 0.75rem;
-            padding: 4px 10px;
-            border-radius: 999px;
-            background: rgba(255, 59, 92, 0.15);
-            color: var(--danger);
-            border: 1px solid var(--danger);
-            font-weight: bold;
+            font-size: 0.75rem; padding: 4px 10px; border-radius: 999px;
+            background: rgba(0, 230, 118, 0.15); color: #00e676; border: 1px solid #00e676; font-weight: bold;
         }
-        .badge.root-ok {
-            background: rgba(0, 230, 118, 0.15);
-            color: #00e676;
-            border-color: #00e676;
-        }
-
-        .orb-container {
-            position: relative;
-            width: 160px;
-            height: 160px;
-            margin: 15px 0 25px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
+        .orb-container { position: relative; width: 155px; height: 155px; margin: 15px 0 25px; display: flex; align-items: center; justify-content: center; }
         .spiral-ring {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            border-radius: 50%;
-            border: 3px dashed var(--accent);
-            opacity: 0.35;
-            transition: 0.3s;
+            position: absolute; width: 100%; height: 100%; border-radius: 50%;
+            border: 3px dashed var(--accent); opacity: 0.35; transition: 0.3s;
         }
-
-        .listening .spiral-ring {
-            opacity: 1;
-            animation: spin 3s linear infinite;
-            box-shadow: 0 0 25px var(--accent-glow);
-        }
-
+        .listening .spiral-ring { opacity: 1; animation: spin 3s linear infinite; box-shadow: 0 0 25px var(--accent-glow); }
         @keyframes spin {
             from { transform: rotate(0deg) scale(1); }
             50% { transform: rotate(180deg) scale(1.06); }
             to { transform: rotate(360deg) scale(1); }
         }
-
         #mic-btn {
-            width: 115px;
-            height: 115px;
-            border-radius: 50%;
-            border: none;
-            background: linear-gradient(135deg, #007cf0, #00dfd8);
-            color: #000;
-            font-size: 1rem;
-            font-weight: bold;
-            cursor: pointer;
-            z-index: 2;
-            box-shadow: 0 0 20px var(--accent-glow);
-            transition: transform 0.15s;
+            width: 110px; height: 110px; border-radius: 50%; border: none;
+            background: linear-gradient(135deg, #007cf0, #00dfd8); color: #000;
+            font-size: 0.95rem; font-weight: bold; cursor: pointer; z-index: 2;
+            box-shadow: 0 0 20px var(--accent-glow); transition: transform 0.15s;
         }
         #mic-btn:active { transform: scale(0.93); }
-        .listening #mic-btn {
-            background: linear-gradient(135deg, #ff3b5c, #ff8a00);
-            color: #fff;
-        }
-
+        .listening #mic-btn { background: linear-gradient(135deg, #ff3b5c, #ff8a00); color: #fff; }
         .card {
-            width: 100%;
-            max-width: 500px;
-            background: var(--card);
-            border: 1px solid rgba(255,255,255,0.08);
-            border-radius: 14px;
-            padding: 14px;
-            margin-bottom: 14px;
+            width: 100%; max-width: 500px; background: var(--card);
+            border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 14px; margin-bottom: 14px;
         }
-
-        .card label {
-            display: block;
-            font-size: 0.8rem;
-            color: var(--muted);
-            margin-bottom: 6px;
+        .card label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+        input {
+            width: 100%; background: #090d16; border: 1px solid rgba(255,255,255,0.12);
+            color: var(--text); padding: 10px; border-radius: 8px; font-size: 0.9rem; margin-bottom: 8px;
         }
-
-        input, textarea {
-            width: 100%;
-            background: #090d16;
-            border: 1px solid rgba(255,255,255,0.12);
-            color: var(--text);
-            padding: 10px;
-            border-radius: 8px;
-            font-size: 0.9rem;
-            margin-bottom: 8px;
-        }
-
-        .btn-row {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 8px;
-        }
-
         .action-btn {
-            background: rgba(0, 229, 255, 0.1);
-            border: 1px solid rgba(0, 229, 255, 0.3);
-            color: var(--accent);
-            padding: 9px;
-            border-radius: 8px;
-            font-size: 0.85rem;
-            cursor: pointer;
+            width: 100%; background: rgba(0, 229, 255, 0.1); border: 1px solid rgba(0, 229, 255, 0.3);
+            color: var(--accent); padding: 9px; border-radius: 8px; font-size: 0.85rem; cursor: pointer;
         }
         .action-btn:active { background: rgba(0, 229, 255, 0.25); }
-
         #log {
-            background: #06090f;
-            color: #00e676;
-            font-family: monospace;
-            font-size: 0.78rem;
-            padding: 10px;
-            border-radius: 8px;
-            height: 150px;
-            overflow-y: auto;
-            direction: ltr;
-            text-align: left;
-            white-space: pre-wrap;
+            background: #06090f; color: #00e676; font-family: monospace; font-size: 0.75rem;
+            padding: 10px; border-radius: 8px; height: 140px; overflow-y: auto;
+            direction: ltr; text-align: left; white-space: pre-wrap;
         }
     </style>
 </head>
 <body>
-
     <header>
-        <h1>نظام التحكم الصوتي</h1>
-        <span id="root-badge" class="badge">Root: غير متصل</span>
+        <h1>ala ladj - المحرك الذكي</h1>
+        <span class="badge">Root Active</span>
     </header>
 
     <div class="orb-container" id="orb">
@@ -179,33 +77,22 @@
     </div>
 
     <div class="card">
-        <label>آخر أمر صوتي مسموع:</label>
-        <input type="text" id="transcript" placeholder="مثال: افتح الاعدادات / اكتب في جيت هب..." readonly>
-        <div class="btn-row">
-            <button class="action-btn" onclick="executeCommand('افتح الاعدادات')">فتح الإعدادات</button>
-            <button class="action-btn" onclick="executeCommand('افتح جيت هب')">فتح GitHub</button>
-            <button class="action-btn" onclick="executeCommand('حرك الماوس')">تحريك حلزوني</button>
-            <button class="action-btn" onclick="checkRoot(true)">فحص صلاحية Root</button>
-            <button class="action-btn" style="grid-column: span 2;" onclick="startFloatingIcon()">أيقونة عائمة ⚡</button>
-        </div>
+        <label>آخر طلب صوتي:</label>
+        <input type="text" id="transcript" placeholder="مثال: افتح الإعدادات، أنشئ صفحة في GitHub..." readonly>
+        <button class="action-btn" onclick="startOverlayService()">تفعيل الأيقونة العائمة ⚡</button>
     </div>
 
     <div class="card">
-        <label>إعدادات الكتابة المباشرة في GitHub (اختياري عبر API):</label>
-        <input type="password" id="gh-token" placeholder="GitHub Token (اختياري)">
-        <input type="text" id="gh-repo" placeholder="المستودع (مثال: ala839246/tex-apk-app)">
-        <button class="action-btn" style="width:100%" onclick="saveGhConfig()">حفظ إعدادات GitHub</button>
-    </div>
-
-    <div class="card">
-        <label>إعدادات الذكاء الاصطناعي (Gemini API):</label>
+        <label>إعدادات المطور (محلياً فقط):</label>
+        <input type="password" id="gh-token" placeholder="GitHub Personal Access Token">
+        <input type="text" id="gh-repo" placeholder="المستودع (user/repo)">
         <input type="password" id="gemini-key" placeholder="Gemini API Key">
-        <button class="action-btn" style="width:100%" onclick="saveGeminiConfig()">حفظ مفتاح Gemini</button>
+        <button class="action-btn" onclick="saveConfig()">حفظ الإعدادات</button>
     </div>
 
     <div class="card">
-        <label>سجل الأوامر والنظام (Shell Log):</label>
-        <div id="log">[READY] بانتظار الأوامر الصوتية...</div>
+        <label>سجل العمليات (System Log):</label>
+        <div id="log">[READY] المحرك الذكي جاهز...</div>
     </div>
 
     <script>
@@ -213,7 +100,6 @@
         const orb = document.getElementById('orb');
         const transcriptEl = document.getElementById('transcript');
         const logEl = document.getElementById('log');
-        const rootBadge = document.getElementById('root-badge');
 
         document.getElementById('gh-token').value = localStorage.getItem('gh_token') || '';
         document.getElementById('gh-repo').value = localStorage.getItem('gh_repo') || '';
@@ -225,158 +111,45 @@
             logEl.scrollTop = logEl.scrollHeight;
         }
 
-        function saveGhConfig() {
+        function saveConfig() {
             localStorage.setItem('gh_token', document.getElementById('gh-token').value.trim());
             localStorage.setItem('gh_repo', document.getElementById('gh-repo').value.trim());
-            log('تم حفظ إعدادات GitHub.');
+            localStorage.setItem('gemini_key', document.getElementById('gemini_key').value.trim());
+            log('✓ تم حفظ الإعدادات محلياً.');
         }
 
-        function saveGeminiConfig() {
-            localStorage.setItem('gemini_key', document.getElementById('gemini-key').value.trim());
-            log('تم حفظ مفتاح Gemini API.');
-        }
-
-        function hasAndroidRootBridge() {
+        function hasRootBridge() {
             return Boolean(window.AndroidRoot && typeof window.AndroidRoot.exec === 'function');
         }
 
-        function isDangerousCommand(cmd) {
-            return /(rm\s+-rf|mkfs|dd\s+if=|:\(\)\{|reboot|shutdown|poweroff|flash_image)/i.test(String(cmd || ''));
-        }
-
-        function checkRoot(verbose = false) {
-            if (hasAndroidRootBridge()) {
+        function runRootCommand(cmd) {
+            log('EXEC su -c: ' + cmd);
+            if (hasRootBridge()) {
                 try {
-                    const res = String(window.AndroidRoot.exec('id') || '').trim();
-                    if (res.includes('uid=0')) {
-                        rootBadge.textContent = 'Root: مفعل (uid=0)';
-                        rootBadge.classList.add('root-ok');
-                        if (verbose) log('ROOT OK: ' + res);
-                        return true;
-                    }
-                    rootBadge.textContent = 'Root: مرفوض أو غير مفعّل';
-                    rootBadge.classList.remove('root-ok');
-                    if (verbose) log('ROOT CHECK: ' + (res || 'empty response'));
-                    return false;
+                    const out = window.AndroidRoot.exec(cmd);
+                    log('OUT: ' + (out || 'OK'));
                 } catch (e) {
-                    rootBadge.textContent = 'Root: خطأ في الجسر';
-                    rootBadge.classList.remove('root-ok');
-                    if (verbose) log('BRIDGE ERR: ' + e.message);
-                    return false;
-                }
-            }
-            rootBadge.textContent = 'Root: غير متصل (وضع الويب)';
-            rootBadge.classList.remove('root-ok');
-            if (verbose) {
-                log(`INFO: typeof AndroidRoot = ${typeof window.AndroidRoot}. لا يوجد جسر AndroidRoot.`);
-            }
-            return false;
-        }
-
-        function runRootShell(cmd) {
-            if (isDangerousCommand(cmd)) {
-                log('BLOCKED DANGEROUS CMD: ' + cmd);
-                speak('تم حظر الأمر الخطير');
-                return;
-            }
-            log('EXEC su -c "' + cmd + '"');
-            if (hasAndroidRootBridge()) {
-                try {
-                    const output = window.AndroidRoot.exec(cmd);
-                    log('OUT: ' + (output || 'OK'));
-                } catch (e) {
-                    log('ERR: ' + e.message);
+                    log('ROOT ERR: ' + e.message);
                 }
             } else {
-                log('SIMULATED (أضف الجسر في الـ APK للتنفيذ الفعلي)');
+                log('SIMULATED (يحتاج بناء APK مع الجسر)');
             }
         }
 
-        function startFloatingIcon() {
+        function startOverlayService() {
             if (window.AndroidRoot && typeof window.AndroidRoot.startOverlay === 'function') {
                 const res = window.AndroidRoot.startOverlay();
                 log('OVERLAY: ' + res);
             } else {
-                log('WARN: startOverlay غير متوفر في هذا البناء');
+                log('WARN: الخدمة العائمة تتطلب بناء التطبيق عبر GitHub Actions.');
             }
         }
 
-        function executeCommand(rawText) {
-            const text = String(rawText || '').trim();
-            transcriptEl.value = text;
-            log('Voice -> ' + text);
-
-            if (text.includes('إعدادات') || text.includes('اعدادات') || text.toLowerCase().includes('settings')) {
-                runRootShell('am start -a android.settings.SETTINGS');
-                speak('جاري فتح الإعدادات');
-            } else if (text.includes('جيت هب') || text.includes('كت هوب') || text.toLowerCase().includes('github')) {
-                runRootShell('am start -a android.intent.action.VIEW -d "https://github.com"');
-                speak('جاري فتح جيت هب');
-            } else if (text.startsWith('اكتب ') || text.startsWith('أكتب ')) {
-                const content = text.replace(/^(اكتب|أكتب)\s+/, '');
-                const safeText = content.replace(/\s+/g, '%s').replace(/"/g, '\\"');
-                runRootShell(`input text "${safeText}"`);
-                speak('تمت الكتابة');
-            } else if (text.includes('ماوس') || text.includes('حلزوني')) {
-                runRootShell('input swipe 500 800 500 400 300 && input swipe 500 400 800 400 300 && input swipe 800 400 800 1000 300');
-                speak('تم تحريك المؤشر');
-            } else if (text.startsWith('نفذ ')) {
-                const shellCmd = text.replace(/^نفذ\s+/, '');
-                runRootShell(shellCmd);
-            } else {
-                speak('تم سماع: ' + text);
-            }
-        }
-
-        async function askGeminiForAction(userText) {
-            const text = String(userText || '').trim();
-            transcriptEl.value = text;
-            const apiKey = localStorage.getItem('gemini_key') || '';
-            if (!apiKey) {
-                executeCommand(text);
-                return;
-            }
-
-            const prompt = `
-أنت مساعد تحكم لنظام أندرويد بصلاحية Root (uid=0).
-حوّل طلب المستخدم إلى JSON فقط بدون markdown:
-{
-  "reply": "رد قصير بالعربية",
-  "action": "none | shell | github_file",
-  "cmd": "أمر shell عند action=shell",
-  "path": "مسار الملف عند action=github_file",
-  "content": "محتوى الملف عند action=github_file"
-}
-الطلب: ${text}
-`;
-            try {
-                const res = await fetch(
-                    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
-                    {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            contents: [{ parts: [{ text: prompt }] }]
-                        })
-                    }
-                );
-                const data = await res.json();
-                const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-                const clean = raw.replace(/```json|```/g, '').trim();
-                const plan = JSON.parse(clean);
-
-                if (plan.reply) {
-                    log('AI: ' + plan.reply);
-                    speak(plan.reply);
-                }
-                if (plan.action === 'shell' && plan.cmd) {
-                    runRootShell(plan.cmd);
-                } else if (plan.action === 'github_file' && plan.path) {
-                    await createOrUpdateGithubFile(plan.path, plan.content || '', 'AI update via ala ladj');
-                }
-            } catch (e) {
-                log('Gemini ERR: ' + e.message);
-                executeCommand(text);
+        function speak(text) {
+            if ('speechSynthesis' in window) {
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'ar-SA';
+                window.speechSynthesis.speak(u);
             }
         }
 
@@ -384,48 +157,98 @@
             const token = localStorage.getItem('gh_token') || '';
             const repo = localStorage.getItem('gh_repo') || '';
             if (!token || !repo) {
-                log('WARN: أدخل GitHub Token والمستودع أولاً.');
+                log('ERR: أدخل GitHub Token والمستودع أولاً.');
                 return;
             }
-            const cleanPath = String(path || '').replace(/^\/+/, '');
+            const cleanPath = String(path).replace(/^\/+/, '');
             const url = `https://api.github.com/repos/${repo}/contents/${cleanPath}`;
             let sha = undefined;
 
-            const check = await fetch(url, {
-                headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' }
-            });
-            if (check.ok) {
-                const existing = await check.json();
-                sha = existing.sha;
-            }
+            try {
+                const check = await fetch(url, {
+                    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' }
+                });
+                if (check.ok) {
+                    const existing = await check.json();
+                    sha = existing.sha;
+                }
 
-            const bytes = new TextEncoder().encode(String(content || ''));
-            let bin = '';
-            bytes.forEach(b => bin += String.fromCharCode(b));
-            const b64 = btoa(bin);
+                const base64Content = btoa(unescape(encodeURIComponent(String(content))));
+                const putRes = await fetch(url, {
+                    method: 'PUT',
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        Accept: 'application/vnd.github+json',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ message, content: base64Content, ...(sha ? { sha } : {}) })
+                });
 
-            const putRes = await fetch(url, {
-                method: 'PUT',
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    Accept: 'application/vnd.github+json',
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({ message, content: b64, ...(sha ? { sha } : {}) })
-            });
-
-            if (putRes.ok) {
-                log('GitHub OK: تم حفظ ' + cleanPath);
-            } else {
-                log('GitHub ERR: ' + putRes.status);
+                if (putRes.ok) {
+                    log('GitHub OK: تم حفظ ' + cleanPath);
+                    speak('تم حفظ الملف في جيت هب بنجاح.');
+                } else {
+                    log('GitHub ERR: ' + putRes.status);
+                    speak('حدث خطأ أثناء الاتصال بجيت هب.');
+                }
+            } catch (e) {
+                log('GitHub EXCEPTION: ' + e.message);
             }
         }
 
-        function speak(msg) {
-            if ('speechSynthesis' in window) {
-                const u = new SpeechSynthesisUtterance(msg);
-                u.lang = 'ar-SA';
-                window.speechSynthesis.speak(u);
+        async function processVoiceCommand(userText) {
+            transcriptEl.value = userText;
+            log('User -> ' + userText);
+
+            const geminiKey = localStorage.getItem('gemini_key') || '';
+            if (!geminiKey) {
+                log('ERR: يرجى إدخال Gemini API Key.');
+                speak('يرجى إدخال مفتاح جيمني');
+                return;
+            }
+
+            const prompt = `
+أنت المحرك الذكي لتطبيق أندرويد يملك صلاحية Root (uid=0).
+استمع لطلب المستخدم وحوّله بدقة إلى JSON التالي (بدون شرح أو markdown):
+{
+  "reply": "رد صوتي قصير للمستخدم بالعربية",
+  "action": "none | shell | github_file",
+  "cmd": "أمر Root كامل عند action=shell",
+  "path": "مسار الملف المطلوب عند action=github_file",
+  "content": "محتوى الملف البرمجي الكامل عند action=github_file"
+}
+
+طلب المستخدم: ${userText}
+`;
+
+            try {
+                log('AI Processing...');
+                const res = await fetch(
+                    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                    }
+                );
+                const data = await res.json();
+                const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                const cleanJson = rawText.replace(/```json|```/g, '').trim();
+                const plan = JSON.parse(cleanJson);
+
+                if (plan.reply) {
+                    log('AI Reply: ' + plan.reply);
+                    speak(plan.reply);
+                }
+
+                if (plan.action === 'shell' && plan.cmd) {
+                    runRootCommand(plan.cmd);
+                } else if (plan.action === 'github_file' && plan.path) {
+                    await createOrUpdateGithubFile(plan.path, plan.content || '', 'Update by ala ladj AI');
+                }
+            } catch (e) {
+                log('AI ERR: ' + e.message);
+                speak('تعذر استيعاب الطلب، حاول مجدداً.');
             }
         }
 
@@ -440,10 +263,8 @@
             if (!keepListening || !recognition) return;
             restartTimer = setTimeout(() => {
                 if (!keepListening || isListening) return;
-                try {
-                    recognition.start();
-                } catch (_) {}
-            }, 450);
+                try { recognition.start(); } catch (_) {}
+            }, 500);
         }
 
         if (SpeechRecognition) {
@@ -456,19 +277,16 @@
                 isListening = true;
                 orb.classList.add('listening');
                 micBtn.innerHTML = 'جاري<br>الاستماع...';
-                log('Listening...');
             };
 
             recognition.onresult = (event) => {
-                const result = event.results[0][0].transcript;
-                askGeminiForAction(result);
+                const transcript = event.results[0][0].transcript;
+                processVoiceCommand(transcript);
             };
 
             recognition.onerror = (event) => {
-                log('Speech Error: ' + event.error);
-                if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-                    keepListening = false;
-                }
+                log('Speech ERR: ' + event.error);
+                if (event.error === 'not-allowed') keepListening = false;
             };
 
             recognition.onend = () => {
@@ -478,7 +296,7 @@
                 scheduleRestart();
             };
         } else {
-            log('WARN: المتصفح لا يدعم Web Speech API، استخدم WebView حديث في الأندرويد.');
+            log('WARN: المتصفح لا يدعم التعرف الصوتي.');
         }
 
         micBtn.addEventListener('click', () => {
@@ -489,18 +307,8 @@
                 recognition.stop();
             } else {
                 keepListening = true;
-                try {
-                    recognition.start();
-                } catch (e) {
-                    log('Start Error: ' + e.message);
-                }
+                try { recognition.start(); } catch (e) { log('START ERR: ' + e.message); }
             }
-        });
-
-        window.addEventListener('load', () => {
-            checkRoot(true);
-            setTimeout(() => checkRoot(false), 800);
-            setTimeout(() => checkRoot(false), 2000);
         });
     </script>
 </body>
