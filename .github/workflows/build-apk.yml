@@ -1,42 +1,37 @@
-name: Build Debug APK
-on:
-  workflow_dispatch:
-  push:
-    branches: [ main, master ]
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - uses: gradle/actions/setup-gradle@v4
-      - run: npm install
-      - name: Download JsSIP for Offline Use
-        run: curl -L -o www/jssip.min.js https://cdnjs.cloudflare.com/ajax/libs/jssip/3.12.0/jssip.min.js
-      - run: npx cap add android && npx cap copy android
-      - name: Add Microphone Permissions
+      - name: Inject RootBridge into MainActivity
         run: |
-          python3 -c "
-          p = 'android/app/src/main/AndroidManifest.xml'
-          s = open(p).read()
-          perms = [
-              'android.permission.INTERNET',
-              'android.permission.RECORD_AUDIO',
-              'android.permission.MODIFY_AUDIO_SETTINGS'
-          ]
-          ins = ''.join(f'    <uses-permission android:name=\"{x}\" />\n' for x in perms if x not in s)
-          s = s.replace('<application', ins + '    <application android:usesCleartextTraffic=\"true\"', 1)
-          open(p, 'w').write(s)
-          "
-      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug --max-workers=2 --no-daemon
-      - uses: actions/upload-artifact@v4
-        with:
-          name: tex-app-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          
+          python3 - << 'EOF'
+          import glob
+          paths = glob.glob("android/app/src/main/java/**/MainActivity.java", recursive=True)
+          if not paths:
+              raise SystemExit("MainActivity.java not found")
+          p = paths[0]
+          code = open(p, "r", encoding="utf-8").read()
+          if "AndroidRoot" not in code:
+              bridge = """
+          private void setupRootBridge() {
+              android.webkit.WebView wv = this.bridge.getWebView();
+              wv.getSettings().setJavaScriptEnabled(true);
+              wv.addJavascriptInterface(new Object() {
+                  @android.webkit.JavascriptInterface
+                  public String exec(String cmd) {
+                      try {
+                          Process proc = Runtime.getRuntime().exec(new String[]{"su", "-c", cmd});
+                          java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(proc.getInputStream()));
+                          StringBuilder sb = new StringBuilder();
+                          String line;
+                          while ((line = r.readLine()) != null) sb.append(line).append("\\n");
+                          proc.waitFor();
+                          return sb.toString();
+                      } catch (Exception e) {
+                          return "ERR: " + e.getMessage();
+                      }
+                  }
+              }, "AndroidRoot");
+          }
+          """
+              if "public void onCreate(" in code:
+                  code = code.replace("super.onCreate(savedInstanceState);", "super.onCreate(savedInstanceState);\n        setupRootBridge();", 1)
+                  code = code[:code.rfind("}")] + bridge + "\n}\n"
+              open(p, "w", encoding="utf-8").write(code)
+          EOF
