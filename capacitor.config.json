@@ -1,9 +1,8 @@
 {
-  "appId": "com.voip1.app",
+  "appId": "com.alaladj.texapp",
   "appName": "ala ladj",
   "webDir": "www",
   "server": {
-    "androidScheme": "http",
-    "cleartext": true
+    "androidScheme": "https"
   }
 }
