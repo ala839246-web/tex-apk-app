@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>المساعد الصوتي - تحكم كامل (Root)</title>
+    <title>تطبيق علاء - تحكم كامل (Root)</title>
     <style>
         :root {
             --bg: #0b0f19;
@@ -54,7 +54,6 @@
             border-color: #00e676;
         }
 
-        /* الدائرة الصوتية والمؤشر الحلزوني */
         .orb-container {
             position: relative;
             width: 160px;
@@ -107,7 +106,6 @@
             color: #fff;
         }
 
-        /* البطاقات */
         .card {
             width: 100%;
             max-width: 500px;
@@ -187,7 +185,7 @@
             <button class="action-btn" onclick="executeCommand('افتح الاعدادات')">فتح الإعدادات</button>
             <button class="action-btn" onclick="executeCommand('افتح جيت هب')">فتح GitHub</button>
             <button class="action-btn" onclick="executeCommand('حرك الماوس')">تحريك حلزوني</button>
-            <button class="action-btn" onclick="checkRoot()">فحص صلاحية Root</button>
+            <button class="action-btn" onclick="checkRoot(true)">فحص صلاحية Root</button>
         </div>
     </div>
 
@@ -210,7 +208,6 @@
         const logEl = document.getElementById('log');
         const rootBadge = document.getElementById('root-badge');
 
-        // تحميل إعدادات GitHub المحفوظة
         document.getElementById('gh-token').value = localStorage.getItem('gh_token') || '';
         document.getElementById('gh-repo').value = localStorage.getItem('gh_repo') || '';
 
@@ -226,27 +223,42 @@
             log('تم حفظ إعدادات GitHub.');
         }
 
-        // فحص هل التطبيق يعمل داخل APK بصلاحية Root
-        function checkRoot() {
-            if (window.AndroidRoot && typeof window.AndroidRoot.exec === 'function') {
-                const res = window.AndroidRoot.exec('id');
-                if (res && res.includes('uid=0')) {
-                    rootBadge.textContent = 'Root: مفعل (uid=0)';
-                    rootBadge.classList.add('root-ok');
-                    log('ROOT OK: ' + res);
-                    return true;
+        function hasAndroidRootBridge() {
+            return Boolean(window.AndroidRoot && typeof window.AndroidRoot.exec === 'function');
+        }
+
+        function checkRoot(verbose = false) {
+            if (hasAndroidRootBridge()) {
+                try {
+                    const res = String(window.AndroidRoot.exec('id') || '').trim();
+                    if (res.includes('uid=0')) {
+                        rootBadge.textContent = 'Root: مفعل (uid=0)';
+                        rootBadge.classList.add('root-ok');
+                        if (verbose) log('ROOT OK: ' + res);
+                        return true;
+                    }
+                    rootBadge.textContent = 'Root: مرفوض أو غير مفعّل';
+                    rootBadge.classList.remove('root-ok');
+                    if (verbose) log('ROOT CHECK: ' + (res || 'empty response'));
+                    return false;
+                } catch (e) {
+                    rootBadge.textContent = 'Root: خطأ في الجسر';
+                    rootBadge.classList.remove('root-ok');
+                    if (verbose) log('BRIDGE ERR: ' + e.message);
+                    return false;
                 }
             }
             rootBadge.textContent = 'Root: غير متصل (وضع الويب)';
             rootBadge.classList.remove('root-ok');
-            log('INFO: لا يوجد جسر AndroidRoot. سيتم عرض أوامر su فقط.');
+            if (verbose) {
+                log(`INFO: typeof AndroidRoot = ${typeof window.AndroidRoot}. لا يوجد جسر AndroidRoot.`);
+            }
             return false;
         }
 
-        // إرسال أمر Shell بصلاحية الروت
         function runRootShell(cmd) {
             log('EXEC su -c "' + cmd + '"');
-            if (window.AndroidRoot && typeof window.AndroidRoot.exec === 'function') {
+            if (hasAndroidRootBridge()) {
                 try {
                     const output = window.AndroidRoot.exec(cmd);
                     log('OUT: ' + (output || 'OK'));
@@ -258,46 +270,33 @@
             }
         }
 
-        // تحليل الأوامر الصوتية وتنفيذها
         function executeCommand(rawText) {
             const text = rawText.trim();
             transcriptEl.value = text;
             log('Voice -> ' + text);
 
-            // 1. فتح الإعدادات
             if (text.includes('إعدادات') || text.includes('اعدادات') || text.toLowerCase().includes('settings')) {
                 runRootShell('am start -a android.settings.SETTINGS');
                 speak('جاري فتح الإعدادات');
-            }
-            // 2. فتح GitHub
-            else if (text.includes('جيت هب') || text.includes('كت هوب') || text.toLowerCase().includes('github')) {
+            } else if (text.includes('جيت هب') || text.includes('كت هوب') || text.toLowerCase().includes('github')) {
                 runRootShell('am start -a android.intent.action.VIEW -d "https://github.com"');
                 speak('جاري فتح جيت هب');
-            }
-            // 3. الكتابة المباشرة (عبر input text بالروت)
-            else if (text.startsWith('اكتب ') || text.startsWith('أكتب ')) {
-                const content = text.replace(/^ا?أ?كتب\s+/, '');
-                // استبدال المسافات بـ %s لتناسب أمر أندرويد input text
+            } else if (text.startsWith('اكتب ') || text.startsWith('أكتب ')) {
+                const content = text.replace(/^(اكتب|أكتب)\s+/, '');
                 const safeText = content.replace(/\s+/g, '%s').replace(/"/g, '\\"');
                 runRootShell(`input text "${safeText}"`);
                 speak('تمت الكتابة');
-            }
-            // 4. تحريك الماوس / اللمس بشكل حلزوني (إحداثيات تجريبية)
-            else if (text.includes('ماوس') || text.includes('حلزوني')) {
+            } else if (text.includes('ماوس') || text.includes('حلزوني')) {
                 runRootShell('input swipe 500 800 500 400 300 && input swipe 500 400 800 400 300 && input swipe 800 400 800 1000 300');
                 speak('تم تحريك المؤشر');
-            }
-            // 5. تنفيذ أمر Shell مباشر إذا بدأ بكلمة "أمر" أو "نفذ"
-            else if (text.startsWith('نفذ ')) {
-                const shellCmd = text.replace('نفذ ', '');
+            } else if (text.startsWith('نفذ ')) {
+                const shellCmd = text.replace(/^نفذ\s+/, '');
                 runRootShell(shellCmd);
-            }
-            else {
+            } else {
                 speak('تم سماع: ' + text);
             }
         }
 
-        // نطق صوتي للرد (Text-to-Speech)
         function speak(msg) {
             if ('speechSynthesis' in window) {
                 const u = new SpeechSynthesisUtterance(msg);
@@ -306,14 +305,26 @@
             }
         }
 
-        // التعرف على الصوت (Web Speech API)
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         let recognition = null;
         let isListening = false;
+        let keepListening = false;
+        let restartTimer = null;
+
+        function scheduleRestart() {
+            clearTimeout(restartTimer);
+            if (!keepListening || !recognition) return;
+            restartTimer = setTimeout(() => {
+                if (!keepListening || isListening) return;
+                try {
+                    recognition.start();
+                } catch (_) {}
+            }, 450);
+        }
 
         if (SpeechRecognition) {
             recognition = new SpeechRecognition();
-            recognition.lang = 'ar-DZ'; // يدعم العربية والدارجة بشكل جيد
+            recognition.lang = 'ar-DZ';
             recognition.continuous = false;
             recognition.interimResults = false;
 
@@ -331,12 +342,16 @@
 
             recognition.onerror = (event) => {
                 log('Speech Error: ' + event.error);
+                if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                    keepListening = false;
+                }
             };
 
             recognition.onend = () => {
                 isListening = false;
                 orb.classList.remove('listening');
                 micBtn.innerHTML = 'اضغط<br>وتحدث';
+                scheduleRestart();
             };
         } else {
             log('WARN: المتصفح لا يدعم Web Speech API، استخدم WebView حديث في الأندرويد.');
@@ -344,15 +359,25 @@
 
         micBtn.addEventListener('click', () => {
             if (!recognition) return;
-            if (isListening) {
+            if (keepListening || isListening) {
+                keepListening = false;
+                clearTimeout(restartTimer);
                 recognition.stop();
             } else {
-                recognition.start();
+                keepListening = true;
+                try {
+                    recognition.start();
+                } catch (e) {
+                    log('Start Error: ' + e.message);
+                }
             }
         });
 
-        // فحص الروت عند التشغيل
-        window.addEventListener('load', checkRoot);
+        window.addEventListener('load', () => {
+            checkRoot(true);
+            setTimeout(() => checkRoot(false), 800);
+            setTimeout(() => checkRoot(false), 2000);
+        });
     </script>
 </body>
 </html>
