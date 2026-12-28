@@ -1,74 +1,90 @@
 import glob
 
-files = glob.glob("android/**/MainActivity.java", recursive=True) + glob.glob("android/**/MainActivity.kt", recursive=True)
-print("Found files:", files)
+files = glob.glob("android/**/MainActivity.java", recursive=True)
+print("Found Java files:", files)
 if not files:
-    raise SystemExit("No MainActivity found under android/")
+    raise SystemExit("No MainActivity.java found")
 
 p = files[0]
 code = open(p, "r", encoding="utf-8").read()
 
-if p.endswith(".java") and "AndroidRoot" not in code:
-    bridge = """
-private void setupRootBridge() {
-    try {
-        com.getcapacitor.Bridge b = this.getBridge();
-        android.webkit.WebView wv = (b != null) ? b.getWebView() : null;
-        if (wv == null) return;
-        wv.getSettings().setJavaScriptEnabled(true);
-        wv.addJavascriptInterface(new Object() {
-            @android.webkit.JavascriptInterface
-            public String exec(String cmd) {
-                try {
-                    Process proc = Runtime.getRuntime().exec(new String[]{"su", "-c", cmd});
-                    java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(proc.getInputStream()));
-                    StringBuilder sb = new StringBuilder();
-                    String line;
-                    while ((line = r.readLine()) != null) sb.append(line).append("\\n");
-                    proc.waitFor();
-                    return sb.toString();
-                } catch (Exception e) {
-                    return "ERR: " + e.getMessage();
-                }
-            }
-        }, "AndroidRoot");
-    } catch (Exception ignored) {}
-}
-"""
-    if "super.onCreate(" in code:
-        code = code.replace("super.onCreate(savedInstanceState);", "super.onCreate(savedInstanceState);\n        setupRootBridge();", 1)
-        idx = code.rfind("}")
-        if idx != -1:
-            code = code[:idx] + bridge + "\n}\n"
-    open(p, "w", encoding="utf-8").write(code)
-    print("Patched Java:", p)
+java_code = """package com.voip1.app;
 
-elif p.endswith(".kt") and "AndroidRoot" not in code:
-    bridge = """
-private fun setupRootBridge() {
-    try {
-        val wv = this.bridge?.webView ?: return
-        wv.settings.javaScriptEnabled = true
-        wv.addJavascriptInterface(object : Any() {
-            @android.webkit.JavascriptInterface
-            fun exec(cmd: String): String {
-                return try {
-                    val proc = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
-                    val output = proc.inputStream.bufferedReader().readText()
-                    proc.waitFor()
-                    output
-                } catch (e: Exception) {
-                    "ERR: ${e.message}"
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import com.getcapacitor.BridgeActivity;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+
+public class MainActivity extends BridgeActivity {
+    private static final String TAG = "AlaRootBridge";
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        scheduleRootBridge();
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        scheduleRootBridge();
+    }
+
+    private void scheduleRootBridge() {
+        attachRootBridge();
+        mainHandler.postDelayed(this::attachRootBridge, 500);
+        mainHandler.postDelayed(this::attachRootBridge, 1500);
+    }
+
+    private void attachRootBridge() {
+        runOnUiThread(() -> {
+            try {
+                if (this.bridge == null || this.bridge.getWebView() == null) {
+                    Log.w(TAG, "Bridge or WebView not ready yet");
+                    return;
                 }
+                WebView wv = this.bridge.getWebView();
+                wv.getSettings().setJavaScriptEnabled(true);
+                wv.removeJavascriptInterface("AndroidRoot");
+                wv.addJavascriptInterface(new RootInterface(), "AndroidRoot");
+                Log.i(TAG, "AndroidRoot attached successfully");
+            } catch (Exception e) {
+                Log.e(TAG, "Failed to attach AndroidRoot", e);
             }
-        }, "AndroidRoot")
-    } catch (_: Exception) {}
+        });
+    }
+
+    public static class RootInterface {
+        @JavascriptInterface
+        public String exec(String cmd) {
+            try {
+                Process proc = Runtime.getRuntime().exec(new String[]{"su", "-c", cmd});
+                BufferedReader reader = new BufferedReader(new InputStreamReader(proc.getInputStream()));
+                StringBuilder out = new StringBuilder();
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    out.append(line).append("\\n");
+                }
+                BufferedReader errReader = new BufferedReader(new InputStreamReader(proc.getErrorStream()));
+                String errLine;
+                while ((errLine = errReader.readLine()) != null) {
+                    out.append("STDERR: ").append(errLine).append("\\n");
+                }
+                proc.waitFor();
+                return out.toString();
+            } catch (Exception e) {
+                return "ERR: " + e.getMessage();
+            }
+        }
+    }
 }
 """
-    if "super.onCreate(" in code:
-        code = code.replace("super.onCreate(savedInstanceState)", "super.onCreate(savedInstanceState)\n        setupRootBridge()", 1)
-        idx = code.rfind("}")
-        if idx != -1:
-            code = code[:idx] + bridge + "\n}\n"
-    open(p, "w", encoding="utf-8").write(code)
-    print("Patched Kotlin:", p)
+
+open(p, "w", encoding="utf-8").write(java_code)
+print("Replaced MainActivity.java cleanly:", p)
