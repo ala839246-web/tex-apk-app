@@ -33,80 +33,28 @@ jobs:
           if [ ! -d android ]; then npx cap add android; fi
           npx cap sync android
 
-      - name: Inject RootBridge into MainActivity
+      - name: Ensure RECORD_AUDIO permission
         run: |
           python3 - << 'EOF'
           import glob
 
-          java_files = glob.glob("android/app/src/main/java/**/MainActivity.java", recursive=True)
-          kt_files = glob.glob("android/app/src/main/java/**/MainActivity.kt", recursive=True)
-
-          if java_files:
-              p = java_files[0]
-              code = open(p, "r", encoding="utf-8").read()
-              if "AndroidRoot" not in code:
-                  bridge = """
-          private void setupRootBridge() {
-              android.webkit.WebView wv = this.bridge.getWebView();
-              wv.getSettings().setJavaScriptEnabled(true);
-              wv.addJavascriptInterface(new Object() {
-                  @android.webkit.JavascriptInterface
-                  public String exec(String cmd) {
-                      try {
-                          Process proc = Runtime.getRuntime().exec(new String[]{"su", "-c", cmd});
-                          java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(proc.getInputStream()));
-                          StringBuilder sb = new StringBuilder();
-                          String line;
-                          while ((line = r.readLine()) != null) sb.append(line).append("\\n");
-                          proc.waitFor();
-                          return sb.toString();
-                      } catch (Exception e) {
-                          return "ERR: " + e.getMessage();
-                      }
-                  }
-              }, "AndroidRoot");
-          }
-          """
-                  if "super.onCreate(" in code:
-                      code = code.replace("super.onCreate(savedInstanceState);", "super.onCreate(savedInstanceState);\n        setupRootBridge();", 1)
-                      idx = code.rfind("}")
-                      if idx != -1:
-                          code = code[:idx] + bridge + "\n}\n"
-                  open(p, "w", encoding="utf-8").write(code)
-              print("Patched:", p)
-          elif kt_files:
-              p = kt_files[0]
-              code = open(p, "r", encoding="utf-8").read()
-              if "AndroidRoot" not in code:
-                  bridge = """
-          private fun setupRootBridge() {
-              val wv = this.bridge.webView
-              wv.settings.javaScriptEnabled = true
-              wv.addJavascriptInterface(object : Any() {
-                  @android.webkit.JavascriptInterface
-                  fun exec(cmd: String): String {
-                      return try {
-                          val proc = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
-                          val output = proc.inputStream.bufferedReader().readText()
-                          proc.waitFor()
-                          output
-                      } catch (e: Exception) {
-                          "ERR: ${e.message}"
-                      }
-                  }
-              }, "AndroidRoot")
-          }
-          """
-                  if "super.onCreate(" in code:
-                      code = code.replace("super.onCreate(savedInstanceState)", "super.onCreate(savedInstanceState)\n        setupRootBridge()", 1)
-                      idx = code.rfind("}")
-                      if idx != -1:
-                          code = code[:idx] + bridge + "\n}\n"
-                  open(p, "w", encoding="utf-8").write(code)
-              print("Patched:", p)
-          else:
-              raise SystemExit("No MainActivity found")
+          perm = '<uses-permission android:name="android.permission.RECORD_AUDIO" />'
+          for p in glob.glob("android/**/AndroidManifest.xml", recursive=True):
+              txt = open(p, "r", encoding="utf-8").read()
+              if perm not in txt and "<application" in txt:
+                  txt = txt.replace("<application", perm + "\n    <application", 1)
+                  open(p, "w", encoding="utf-8").write(txt)
+                  print("Added RECORD_AUDIO to:", p)
           EOF
+
+      - name: Inject RootBridge into MainActivity
+        run: |
+          if [ -f scripts/inject_root.py ]; then
+            python3 scripts/inject_root.py
+          else
+            echo "scripts/inject_root.py not found"
+            exit 1
+          fi
 
       - name: Build Debug APK
         run: |
