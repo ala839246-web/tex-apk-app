@@ -1,14 +1,51 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+
+      - name: Sync Android project
+        run: |
+          if [ ! -d android ]; then npx cap add android; fi
+          npx cap sync android
+
       - name: Inject RootBridge into MainActivity
         run: |
           python3 - << 'EOF'
           import glob
-          paths = glob.glob("android/app/src/main/java/**/MainActivity.java", recursive=True)
-          if not paths:
-              raise SystemExit("MainActivity.java not found")
-          p = paths[0]
-          code = open(p, "r", encoding="utf-8").read()
-          if "AndroidRoot" not in code:
-              bridge = """
+
+          java_files = glob.glob("android/app/src/main/java/**/MainActivity.java", recursive=True)
+          kt_files = glob.glob("android/app/src/main/java/**/MainActivity.kt", recursive=True)
+
+          if java_files:
+              p = java_files[0]
+              code = open(p, "r", encoding="utf-8").read()
+              if "AndroidRoot" not in code:
+                  bridge = """
           private void setupRootBridge() {
               android.webkit.WebView wv = this.bridge.getWebView();
               wv.getSettings().setJavaScriptEnabled(true);
@@ -30,8 +67,55 @@
               }, "AndroidRoot");
           }
           """
-              if "public void onCreate(" in code:
-                  code = code.replace("super.onCreate(savedInstanceState);", "super.onCreate(savedInstanceState);\n        setupRootBridge();", 1)
-                  code = code[:code.rfind("}")] + bridge + "\n}\n"
-              open(p, "w", encoding="utf-8").write(code)
+                  if "super.onCreate(" in code:
+                      code = code.replace("super.onCreate(savedInstanceState);", "super.onCreate(savedInstanceState);\n        setupRootBridge();", 1)
+                      idx = code.rfind("}")
+                      if idx != -1:
+                          code = code[:idx] + bridge + "\n}\n"
+                  open(p, "w", encoding="utf-8").write(code)
+              print("Patched:", p)
+          elif kt_files:
+              p = kt_files[0]
+              code = open(p, "r", encoding="utf-8").read()
+              if "AndroidRoot" not in code:
+                  bridge = """
+          private fun setupRootBridge() {
+              val wv = this.bridge.webView
+              wv.settings.javaScriptEnabled = true
+              wv.addJavascriptInterface(object : Any() {
+                  @android.webkit.JavascriptInterface
+                  fun exec(cmd: String): String {
+                      return try {
+                          val proc = Runtime.getRuntime().exec(arrayOf("su", "-c", cmd))
+                          val output = proc.inputStream.bufferedReader().readText()
+                          proc.waitFor()
+                          output
+                      } catch (e: Exception) {
+                          "ERR: ${e.message}"
+                      }
+                  }
+              }, "AndroidRoot")
+          }
+          """
+                  if "super.onCreate(" in code:
+                      code = code.replace("super.onCreate(savedInstanceState)", "super.onCreate(savedInstanceState)\n        setupRootBridge()", 1)
+                      idx = code.rfind("}")
+                      if idx != -1:
+                          code = code[:idx] + bridge + "\n}\n"
+                  open(p, "w", encoding="utf-8").write(code)
+              print("Patched:", p)
+          else:
+              raise SystemExit("No MainActivity found")
           EOF
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
