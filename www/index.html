@@ -111,7 +111,6 @@
             cursor: pointer;
             font-weight: 600;
         }
-        .btn:active { background: rgba(0, 229, 255, 0.25); }
         .check-row {
             display: flex;
             align-items: center;
@@ -139,7 +138,7 @@
 <body>
     <header>
         <h1>ala ladj - المحرك الذكي</h1>
-        <span class="badge">Root Active</span>
+        <span class="badge">Ready</span>
     </header>
 
     <div class="orb-wrap" id="orb">
@@ -151,10 +150,10 @@
         <label>أمر البناء (اكتب أو انطق ما تريد إنشاءه):</label>
         <textarea id="prompt">اصنع لعبة كرة قدم بسيطة بملف واحد www/football/index.html باستخدام HTML5 Canvas وJavaScript مع تحكم باللمس وتسجيل الأهداف.</textarea>
         <div class="row">
-            <button class="btn" onclick="launchAgent(true)">فتح GitHub (Root) 🚀</button>
+            <button class="btn" onclick="launchAgent(true)">فتح GitHub 🚀</button>
             <button class="btn" onclick="launchAgent(false)">توليد ورفع API ⚡</button>
         </div>
-        <button class="btn" style="margin-top:8px" onclick="requestOverlayAndReady()">تفعيل الأيقونة العائمة ⚡</button>
+        <button class="btn" style="margin-top:8px" onclick="requestOverlayAndReady()">فحص الأيقونة العائمة ⚡</button>
     </div>
 
     <div class="card">
@@ -162,8 +161,8 @@
         <input type="password" id="gh-token" placeholder="GitHub Personal Access Token">
         <input type="text" id="gh-user" placeholder="اسم المستخدم (مثل ala839246)">
         <input type="text" id="gh-repo" placeholder="المستودع (ala839246/tex-apk-app)">
-        <input type="text" id="gh-workflow" placeholder="اسم Workflow (اختياري، مثل build.yml)">
-        <input type="password" id="gemini-key" placeholder="API Key (AQ... / gsk_... / AIza...)">
+        <input type="text" id="gh-workflow" placeholder="اسم Workflow (اختياري، مثل build-apk.yml)">
+        <input type="password" id="gemini-key" placeholder="API Key (محلياً فقط)">
         <label class="check-row">
             <input type="checkbox" id="create-repo">
             إنشاء مستودع جديد عبر API إذا لم يكن موجوداً
@@ -211,12 +210,12 @@
             if (window.AndroidRoot && typeof window.AndroidRoot.setOverlayState === 'function') {
                 try {
                     window.AndroidRoot.setOverlayState(label, !!busy);
-                    log('✓ تم إرسال حالة الأيقونة إلى AndroidRoot.');
+                    log('✓ تم إرسال حالة الأيقونة.');
                 } catch (e) {
-                    log('ERR Overlay Bridge: ' + e.message);
+                    log('ERR Overlay: ' + e.message);
                 }
             } else {
-                log('WARN: AndroidRoot.setOverlayState غير متوفر في هذا WebView.');
+                log('INFO: جسر الأيقونة غير مفعّل في هذا البناء.');
             }
         }
 
@@ -236,28 +235,18 @@
         }
 
         function openNewRepoRoot(user, fullRepo) {
-            const target = fullRepo
-                ? `https://github.com/${fullRepo}`
-                : 'https://github.com/new';
-            if (window.AndroidRoot && typeof window.AndroidRoot.exec === 'function') {
-                window.AndroidRoot.exec(`am start -a android.intent.action.VIEW -d "${target}"`);
-                log(`ROOT OPEN: ${target}`);
-            } else {
-                window.open(target, '_blank');
-            }
+            const target = fullRepo ? `https://github.com/${fullRepo}` : 'https://github.com/new';
+            window.open(target, '_blank');
         }
 
         async function copyGeneratedCode(text) {
             if (!text || text.startsWith('// ستظهر هنا')) return false;
             try {
                 await navigator.clipboard.writeText(text);
-                log('✓ تم نسخ الأكواد إلى الحافظة.');
+                log('✓ تم نسخ الأكواد.');
                 return true;
             } catch (_) {
-                if (window.AndroidRoot && typeof window.AndroidRoot.exec === 'function') {
-                    const safe = text.replace(/'/g, "'\\''");
-                    window.AndroidRoot.exec(`am broadcast -a clipper.set -e text '${safe}' 2>/dev/null || true`);
-                }
+                log('WARN: تعذر النسخ التلقائي.');
                 return false;
             }
         }
@@ -284,7 +273,6 @@
                     body: JSON.stringify({ name, private: false, auto_init: true })
                 });
                 if (!create.ok) throw new Error(`فشل إنشاء المستودع: ${create.status}`);
-                log(`✓ تم إنشاء المستودع ${owner}/${name}`);
                 return `${owner}/${name}`;
             }
             throw new Error(`المستودع غير موجود (${check.status})`);
@@ -307,11 +295,7 @@
                     Accept: 'application/vnd.github+json',
                     'Content-Type': 'application/json'
                 },
-                body: JSON.stringify({
-                    message: `AI: ${clean}`,
-                    content: b64,
-                    ...(sha ? { sha } : {})
-                })
+                body: JSON.stringify({ message: `AI: ${clean}`, content: b64, ...(sha ? { sha } : {}) })
             });
             if (!put.ok) throw new Error(`رفع ${clean} فشل: ${put.status}`);
             log(`GitHub OK: ${clean}`);
@@ -332,64 +316,35 @@
             log(res.ok ? `Workflow OK: ${wf}` : `Workflow ERR: ${res.status}`);
         }
 
-        async function callGeminiInteractions(apiKey, systemPrompt) {
-            const modelsToTry = ['gemini-2.5-flash', 'gemini-4-hydrogen'];
-            let lastErr = '';
-            for (const model of modelsToTry) {
-                const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'x-goog-api-key': apiKey
-                    },
-                    body: JSON.stringify({ model, input: systemPrompt })
-                });
-                if (res.ok) {
-                    const data = await res.json();
-                    const outputs = Array.isArray(data?.outputs) ? data.outputs : [];
-                    const text = outputs.map(o => o?.text || '').join('\n') || data?.text || '';
-                    if (text) return text;
-                } else {
-                    lastErr = `Interactions ${model} HTTP ${res.status}`;
-                }
-            }
-            throw new Error(lastErr || 'فشل استدعاء Interactions API');
-        }
-
         function extractJsonObject(raw) {
             const trimmed = (raw || '').trim().replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
             const start = trimmed.indexOf('{');
             const end = trimmed.lastIndexOf('}');
-            if (start !== -1 && end !== -1) {
-                return JSON.parse(trimmed.slice(start, end + 1));
-            }
+            if (start !== -1 && end !== -1) return JSON.parse(trimmed.slice(start, end + 1));
             return JSON.parse(trimmed || '{}');
         }
 
         async function launchAgent(openAfter) {
-            const token = (document.getElementById('gh-token')?.value || localStorage.getItem('gh-token') || '').trim();
-            const user = (document.getElementById('gh-user')?.value || localStorage.getItem('gh-user') || '').trim();
-            const repoInput = (document.getElementById('gh-repo')?.value || localStorage.getItem('gh-repo') || '').trim();
-            const wf = (document.getElementById('gh-workflow')?.value || localStorage.getItem('gh-workflow') || '').trim();
-            const apiKey = (document.getElementById('gemini-key')?.value || localStorage.getItem('gemini-key') || '').trim();
-            const prompt = (document.getElementById('prompt')?.value || '').trim();
+            const token = (document.getElementById('gh-token').value || '').trim();
+            const user = (document.getElementById('gh-user').value || '').trim();
+            const repoInput = (document.getElementById('gh-repo').value || '').trim();
+            const wf = (document.getElementById('gh-workflow').value || '').trim();
+            const apiKey = (document.getElementById('gemini-key').value || '').trim();
+            const prompt = (document.getElementById('prompt').value || '').trim();
 
-            if (!apiKey) { log('ERR: أدخل API Key في الإعدادات ثم اضغط حفظ.'); return; }
-            if (!prompt) { log('ERR: اكتب أمر البناء أولاً.'); return; }
+            if (!apiKey) { log('ERR: أدخل API Key واحفظ الإعدادات.'); return; }
+            if (!prompt) { log('ERR: اكتب أمر البناء.'); return; }
 
             setOverlay('بدء الإنجاز', true);
             try {
                 const systemPrompt =
-                    'أعد JSON فقط بدون markdown بالصيغة {"files":[{"path":"...","content":"..."}]} للمطلوب: ' + prompt;
+                    'أعد JSON فقط بالصيغة {"files":[{"path":"...","content":"..."}]} للمطلوب: ' + prompt;
 
                 let rawText = '{}';
                 if (apiKey.startsWith('gsk_')) {
                     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
                         method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Authorization': `Bearer ${apiKey}`
-                        },
+                        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
                         body: JSON.stringify({
                             model: 'llama-3.3-70b-versatile',
                             response_format: { type: 'json_object' },
@@ -399,8 +354,6 @@
                     if (!res.ok) throw new Error(`Groq HTTP ${res.status}`);
                     const data = await res.json();
                     rawText = data?.choices?.[0]?.message?.content || '{}';
-                } else if (apiKey.startsWith('AQ.')) {
-                    rawText = await callGeminiInteractions(apiKey, systemPrompt);
                 } else {
                     const endpoint =
                         `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -423,12 +376,9 @@
 
                 const bundled = files.map(f => `=== ${f.path} ===\n${f.content}`).join('\n\n');
                 sources.textContent = bundled;
-
-                setOverlay('نسخ الأكواد', true);
                 await copyGeneratedCode(bundled);
 
                 if (token && repoInput) {
-                    setOverlay('رفع GitHub', true);
                     const fullRepo = await ensureRepo(token, user, repoInput);
                     for (const f of files) {
                         if (f.path && typeof f.content === 'string') {
@@ -440,7 +390,6 @@
                 } else if (openAfter) {
                     openNewRepoRoot(user, '');
                 }
-
                 setOverlay('اكتمل الإنجاز', false);
             } catch (e) {
                 setOverlay('خطأ', false);
@@ -459,17 +408,29 @@
         }
 
         micBtn.addEventListener('click', async () => {
-            if (isListening && recognition) {
-                recognition.stop();
-                return;
-            }
-            if (window.AndroidRoot && typeof window.AndroidRoot.requestMicPermission === 'function') {
-                try { window.AndroidRoot.requestMicPermission(); } catch (_) {}
-            }
-            if (!SpeechRecognition) {
-                log('ERR: SpeechRecognition غير مدعوم في هذا WebView. اكتب الأمر يدوياً.');
-                return;
-            }
+            if (isListening && recognition) { recognition.stop(); return; }
+            if (!SpeechRecognition) { log('ERR: SpeechRecognition غير متوفر.'); return; }
             try {
-                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-                    c
+                if (navigator.mediaDevices?.getUserMedia) {
+                    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    s.getTracks().forEach(t => t.stop());
+                }
+            } catch (e) {
+                log('ERR Mic: ' + (e.message || e.name));
+                return;
+            }
+            if (!recognition) {
+                recognition = new SpeechRecognition();
+                recognition.lang = 'ar-DZ';
+                recognition.continuous = false;
+                recognition.interimResults = false;
+                recognition.onstart = () => { isListening = true; orb.classList.add('listening'); micBtn.innerHTML = 'جاري<br>الاستماع...'; };
+                recognition.onresult = (e) => { document.getElementById('prompt').value = e.results[0][0].transcript; };
+                recognition.onerror = (e) => { log('Speech ERR: ' + e.error); resetMicUI(); };
+                recognition.onend = resetMicUI;
+            }
+            try { recognition.start(); } catch (e) { log('START ERR: ' + e.message); resetMicUI(); }
+        });
+    </script>
+</body>
+</html>
