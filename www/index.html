@@ -149,7 +149,7 @@
 
     <div class="card">
         <label>أمر البناء (اكتب أو انطق ما تريد إنشاءه):</label>
-        <textarea id="prompt">اصنع لعبة كرة قدم بسيطة بملف واحد football/index.html باستخدام HTML5 Canvas وJavaScript مع تحكم باللمس وتسجيل الأهداف.</textarea>
+        <textarea id="prompt">اصنع لعبة كرة قدم بسيطة بملف واحد www/football/index.html باستخدام HTML5 Canvas وJavaScript مع تحكم باللمس وتسجيل الأهداف.</textarea>
         <div class="row">
             <button class="btn" onclick="launchAgent(true)">فتح GitHub (Root) 🚀</button>
             <button class="btn" onclick="launchAgent(false)">توليد ورفع API ⚡</button>
@@ -160,10 +160,10 @@
     <div class="card">
         <label>إعدادات المطور (محلياً فقط):</label>
         <input type="password" id="gh-token" placeholder="GitHub Personal Access Token">
-        <input type="text" id="gh-user" placeholder="اسم المستخدم (مثل ala-user)">
-        <input type="text" id="gh-repo" placeholder="المستودع (user/repo أو اسم مشروع جديد)">
+        <input type="text" id="gh-user" placeholder="اسم المستخدم (مثل ala839246)">
+        <input type="text" id="gh-repo" placeholder="المستودع (ala839246/tex-apk-app)">
         <input type="text" id="gh-workflow" placeholder="اسم Workflow (اختياري، مثل build.yml)">
-        <input type="password" id="gemini-key" placeholder="Gemini API Key">
+        <input type="password" id="gemini-key" placeholder="API Key (AQ... / gsk_... / AIza...)">
         <label class="check-row">
             <input type="checkbox" id="create-repo">
             إنشاء مستودع جديد عبر API إذا لم يكن موجوداً
@@ -188,8 +188,14 @@
         const logEl = document.getElementById('log');
         const sources = document.getElementById('sources');
 
+        const DEFAULTS = {
+            'gh-user': 'ala839246',
+            'gh-repo': 'ala839246/tex-apk-app'
+        };
+
         ['gh-token', 'gh-user', 'gh-repo', 'gh-workflow', 'gemini-key'].forEach(id => {
-            document.getElementById(id).value = localStorage.getItem(id) || '';
+            const saved = localStorage.getItem(id);
+            document.getElementById(id).value = (saved !== null && saved !== '') ? saved : (DEFAULTS[id] || '');
         });
         document.getElementById('create-repo').checked = localStorage.getItem('create-repo') === '1';
 
@@ -218,7 +224,7 @@
         function openNewRepoRoot(user, fullRepo) {
             const target = fullRepo
                 ? `https://github.com/${fullRepo}`
-                : (user ? 'https://github.com/new' : 'https://github.com/new');
+                : 'https://github.com/new';
             if (window.AndroidRoot && typeof window.AndroidRoot.exec === 'function') {
                 window.AndroidRoot.exec(`am start -a android.intent.action.VIEW -d "${target}"`);
                 log(`ROOT OPEN: ${target}`);
@@ -228,7 +234,7 @@
         }
 
         async function copyGeneratedCode(text) {
-            if (!text) return false;
+            if (!text || text.startsWith('// ستظهر هنا')) return false;
             try {
                 await navigator.clipboard.writeText(text);
                 log('✓ تم نسخ الأكواد إلى الحافظة.');
@@ -312,16 +318,53 @@
             log(res.ok ? `Workflow OK: ${wf}` : `Workflow ERR: ${res.status}`);
         }
 
+        async function callGeminiInteractions(apiKey, systemPrompt) {
+            const modelsToTry = ['gemini-2.5-flash', 'gemini-4-hydrogen'];
+            let lastErr = '';
+            for (const model of modelsToTry) {
+                const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-goog-api-key': apiKey
+                    },
+                    body: JSON.stringify({
+                        model,
+                        input: systemPrompt
+                    })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    const outputs = Array.isArray(data?.outputs) ? data.outputs : [];
+                    const text = outputs.map(o => o?.text || '').join('\n') || data?.text || '';
+                    if (text) return text;
+                } else {
+                    lastErr = `Interactions ${model} HTTP ${res.status}`;
+                }
+            }
+            throw new Error(lastErr || 'فشل استدعاء Interactions API');
+        }
+
+        function extractJsonObject(raw) {
+            const trimmed = (raw || '').trim().replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+            const start = trimmed.indexOf('{');
+            const end = trimmed.lastIndexOf('}');
+            if (start !== -1 && end !== -1) {
+                return JSON.parse(trimmed.slice(start, end + 1));
+            }
+            return JSON.parse(trimmed || '{}');
+        }
+
         async function launchAgent(openAfter) {
-            const token = (localStorage.getItem('gh-token') || '').trim();
-            const user = (localStorage.getItem('gh-user') || '').trim();
-            const repoInput = (localStorage.getItem('gh-repo') || '').trim();
-            const wf = (localStorage.getItem('gh-workflow') || '').trim();
-            const gKey = (localStorage.getItem('gemini-key') || '').trim();
+            const token = (document.getElementById('gh-token')?.value || localStorage.getItem('gh-token') || '').trim();
+            const user = (document.getElementById('gh-user')?.value || localStorage.getItem('gh-user') || '').trim();
+            const repoInput = (document.getElementById('gh-repo')?.value || localStorage.getItem('gh-repo') || '').trim();
+            const wf = (document.getElementById('gh-workflow')?.value || localStorage.getItem('gh-workflow') || '').trim();
+            const apiKey = (document.getElementById('gemini-key')?.value || localStorage.getItem('gemini-key') || '').trim();
             const prompt = (document.getElementById('prompt')?.value || '').trim();
 
-            if (!gKey) {
-                log('ERR: أدخل Gemini API Key في الإعدادات ثم اضغط حفظ.');
+            if (!apiKey) {
+                log('ERR: أدخل API Key في الإعدادات ثم اضغط حفظ.');
                 return;
             }
             if (!prompt) {
@@ -331,37 +374,49 @@
 
             setOverlay('بدء الإنجاز', true);
             try {
-                const endpoint =
-                    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(gKey)}`;
+                const systemPrompt =
+                    'أعد JSON فقط بدون markdown بالصيغة {"files":[{"path":"...","content":"..."}]} للمطلوب: ' + prompt;
 
-                const res = await fetch(endpoint, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        contents: [{
-                            parts: [{
-                                text: `أعد JSON فقط بالصيغة {"files":[{"path":"...","content":"..."}]} للمطلوب: ${prompt}`
-                            }]
-                        }],
-                        generationConfig: { responseMimeType: 'application/json' }
-                    })
-                });
-
-                if (!res.ok) {
-                    throw new Error(`Gemini HTTP ${res.status}`);
+                let rawText = '{}';
+                if (apiKey.startsWith('gsk_')) {
+                    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': `Bearer ${apiKey}`
+                        },
+                        body: JSON.stringify({
+                            model: 'llama-3.3-70b-versatile',
+                            response_format: { type: 'json_object' },
+                            messages: [{ role: 'user', content: systemPrompt }]
+                        })
+                    });
+                    if (!res.ok) throw new Error(`Groq HTTP ${res.status}`);
+                    const data = await res.json();
+                    rawText = data?.choices?.[0]?.message?.content || '{}';
+                } else if (apiKey.startsWith('AQ.')) {
+                    rawText = await callGeminiInteractions(apiKey, systemPrompt);
+                } else {
+                    const endpoint =
+                        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+                    const res = await fetch(endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: systemPrompt }] }],
+                            generationConfig: { responseMimeType: 'application/json' }
+                        })
+                    });
+                    if (!res.ok) throw new Error(`Gemini HTTP ${res.status}`);
+                    const json = await res.json();
+                    rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
                 }
 
-                const json = await res.json();
-                const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-                const parsed = JSON.parse(rawText);
+                const parsed = extractJsonObject(rawText);
                 const files = Array.isArray(parsed.files) ? parsed.files : [];
-                if (!files.length) {
-                    throw new Error('لم يرجع API أي ملفات');
-                }
+                if (!files.length) throw new Error('لم يرجع API أي ملفات');
 
-                const bundled = files
-                    .map(f => `=== ${f.path} ===\n${f.content}`)
-                    .join('\n\n');
+                const bundled = files.map(f => `=== ${f.path} ===\n${f.content}`).join('\n\n');
                 sources.textContent = bundled;
 
                 setOverlay('نسخ الأكواد', true);
@@ -423,8 +478,3 @@
             micBtn.addEventListener('click', () => {
                 if (isListening) { recognition.stop(); return; }
                 try { recognition.start(); } catch (e) { log('START ERR: ' + e.message); }
-            });
-        }
-    </script>
-</body>
-</html>
