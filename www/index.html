@@ -6,63 +6,30 @@
     <title>ala ladj - تحكم ذكي (Gemini + Root)</title>
     <style>
         :root {
-            --bg: #0b0f19;
-            --card: #131b2e;
-            --accent: #00e5ff;
-            --accent-glow: rgba(0, 229, 255, 0.35);
-            --danger: #ff3b5c;
-            --text: #e2e8f0;
-            --muted: #94a3b8;
+            --bg: #0b0f19; --card: #131b2e; --accent: #00e5ff;
+            --accent-glow: rgba(0, 229, 255, 0.35); --text: #e2e8f0; --muted: #94a3b8;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-        body {
-            background: var(--bg); color: var(--text); min-height: 100vh;
-            display: flex; flex-direction: column; align-items: center; padding: 18px; overflow-x: hidden;
-        }
-        header { width: 100%; max-width: 500px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
-        h1 { font-size: 1.2rem; color: var(--accent); }
-        .badge {
-            font-size: 0.75rem; padding: 4px 10px; border-radius: 999px;
-            background: rgba(0, 230, 118, 0.15); color: #00e676; border: 1px solid #00e676; font-weight: bold;
-        }
-        .orb-container { position: relative; width: 155px; height: 155px; margin: 15px 0 25px; display: flex; align-items: center; justify-content: center; }
-        .spiral-ring {
-            position: absolute; width: 100%; height: 100%; border-radius: 50%;
-            border: 3px dashed var(--accent); opacity: 0.35; transition: 0.3s;
-        }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 18px; }
+        header { width: 100%; max-width: 520px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        h1 { font-size: 1.15rem; color: var(--accent); }
+        .badge { font-size: 0.75rem; padding: 4px 10px; border-radius: 999px; background: rgba(0,230,118,0.15); color: #00e676; border: 1px solid #00e676; font-weight: bold; }
+        .orb-container { position: relative; width: 140px; height: 140px; margin: 10px 0 18px; display: flex; align-items: center; justify-content: center; }
+        .spiral-ring { position: absolute; width: 100%; height: 100%; border-radius: 50%; border: 3px dashed var(--accent); opacity: 0.35; }
         .listening .spiral-ring { opacity: 1; animation: spin 3s linear infinite; box-shadow: 0 0 25px var(--accent-glow); }
-        @keyframes spin {
-            from { transform: rotate(0deg) scale(1); }
-            50% { transform: rotate(180deg) scale(1.06); }
-            to { transform: rotate(360deg) scale(1); }
-        }
-        #mic-btn {
-            width: 110px; height: 110px; border-radius: 50%; border: none;
-            background: linear-gradient(135deg, #007cf0, #00dfd8); color: #000;
-            font-size: 0.95rem; font-weight: bold; cursor: pointer; z-index: 2;
-            box-shadow: 0 0 20px var(--accent-glow); transition: transform 0.15s;
-        }
-        #mic-btn:active { transform: scale(0.93); }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        #mic-btn { width: 102px; height: 102px; border-radius: 50%; border: none; background: linear-gradient(135deg, #007cf0, #00dfd8); color: #000; font-weight: bold; cursor: pointer; z-index: 2; }
         .listening #mic-btn { background: linear-gradient(135deg, #ff3b5c, #ff8a00); color: #fff; }
-        .card {
-            width: 100%; max-width: 500px; background: var(--card);
-            border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 14px; margin-bottom: 14px;
-        }
-        .card label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
-        input {
-            width: 100%; background: #090d16; border: 1px solid rgba(255,255,255,0.12);
-            color: var(--text); padding: 10px; border-radius: 8px; font-size: 0.9rem; margin-bottom: 8px;
-        }
-        .action-btn {
-            width: 100%; background: rgba(0, 229, 255, 0.1); border: 1px solid rgba(0, 229, 255, 0.3);
-            color: var(--accent); padding: 9px; border-radius: 8px; font-size: 0.85rem; cursor: pointer;
-        }
-        .action-btn:active { background: rgba(0, 229, 255, 0.25); }
-        #log {
-            background: #06090f; color: #00e676; font-family: monospace; font-size: 0.75rem;
-            padding: 10px; border-radius: 8px; height: 140px; overflow-y: auto;
-            direction: ltr; text-align: left; white-space: pre-wrap;
-        }
+        .card { width: 100%; max-width: 520px; background: var(--card); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+        label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+        input, textarea { width: 100%; background: #090d16; border: 1px solid rgba(255,255,255,0.12); color: var(--text); padding: 10px; border-radius: 8px; font-size: 0.9rem; margin-bottom: 8px; }
+        textarea { min-height: 76px; resize: vertical; }
+        .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .btn { width: 100%; background: rgba(0,229,255,0.12); border: 1px solid rgba(0,229,255,0.35); color: var(--accent); padding: 10px; border-radius: 8px; font-size: 0.85rem; cursor: pointer; font-weight: 600; }
+        .btn:active { background: rgba(0,229,255,0.25); }
+        #sources-box, #log { background: #06090f; font-family: monospace; font-size: 0.75rem; padding: 10px; border-radius: 8px; overflow-y: auto; direction: ltr; text-align: left; white-space: pre-wrap; }
+        #sources-box { color: #38bdf8; height: 150px; margin-bottom: 8px; }
+        #log { color: #00e676; height: 130px; }
     </style>
 </head>
 <body>
@@ -77,17 +44,28 @@
     </div>
 
     <div class="card">
-        <label>آخر طلب صوتي:</label>
-        <input type="text" id="transcript" placeholder="مثال: افتح الإعدادات، أنشئ صفحة في GitHub..." readonly>
-        <button class="action-btn" onclick="startOverlayService()">تفعيل الأيقونة العائمة ⚡</button>
+        <label>أمر البناء (اكتب أو انطق ما تريد إنشاءه):</label>
+        <textarea id="prompt-input" placeholder="مثال: اصنع لي لعبة كرة سلة في ملف game/basketball.html"></textarea>
+        <div class="row">
+            <button class="btn" onclick="runBuildAndPush()">توليد ورفع إلى GitHub ⚡</button>
+            <button class="btn" onclick="openGithubRoot()">فتح GitHub (Root) 🚀</button>
+        </div>
+        <button class="btn" style="margin-top:8px" onclick="startOverlayService()">تفعيل الأيقونة العائمة ⚡</button>
     </div>
 
     <div class="card">
         <label>إعدادات المطور (محلياً فقط):</label>
         <input type="password" id="gh-token" placeholder="GitHub Personal Access Token">
         <input type="text" id="gh-repo" placeholder="المستودع (user/repo)">
+        <input type="text" id="gh-workflow" placeholder="اسم Workflow (اختياري، مثل build.yml)">
         <input type="password" id="gemini-key" placeholder="Gemini API Key">
-        <button class="action-btn" onclick="saveConfig()">حفظ الإعدادات</button>
+        <button class="btn" onclick="saveConfig()">حفظ الإعدادات</button>
+    </div>
+
+    <div class="card">
+        <label>مكان المصادر والأكواد (API Output):</label>
+        <div id="sources-box">// ستظهر هنا الملفات والأكواد المولّدة عبر API...</div>
+        <button class="btn" onclick="copySources()">نسخ الأكواد</button>
     </div>
 
     <div class="card">
@@ -96,176 +74,152 @@
     </div>
 
     <script>
-        const micBtn = document.getElementById('mic-btn');
-        const orb = document.getElementById('orb');
-        const transcriptEl = document.getElementById('transcript');
+        const promptEl = document.getElementById('prompt-input');
+        const sourcesEl = document.getElementById('sources-box');
         const logEl = document.getElementById('log');
+        const orb = document.getElementById('orb');
+        const micBtn = document.getElementById('mic-btn');
 
         document.getElementById('gh-token').value = localStorage.getItem('gh_token') || '';
         document.getElementById('gh-repo').value = localStorage.getItem('gh_repo') || '';
+        document.getElementById('gh-workflow').value = localStorage.getItem('gh_workflow') || '';
         document.getElementById('gemini-key').value = localStorage.getItem('gemini_key') || '';
 
+        let lastGeneratedFiles = [];
+
         function log(msg) {
-            const time = new Date().toLocaleTimeString('en-US', { hour12: false });
-            logEl.textContent += `\n[${time}] ${msg}`;
+            const t = new Date().toLocaleTimeString('en-US', { hour12: false });
+            logEl.textContent += `\n[${t}] ${msg}`;
             logEl.scrollTop = logEl.scrollHeight;
         }
 
         function saveConfig() {
             localStorage.setItem('gh_token', document.getElementById('gh-token').value.trim());
             localStorage.setItem('gh_repo', document.getElementById('gh-repo').value.trim());
+            localStorage.setItem('gh_workflow', document.getElementById('gh-workflow').value.trim());
             localStorage.setItem('gemini_key', document.getElementById('gemini_key').value.trim());
             log('✓ تم حفظ الإعدادات محلياً.');
         }
 
-        function hasRootBridge() {
-            return Boolean(window.AndroidRoot && typeof window.AndroidRoot.exec === 'function');
-        }
-
-        function runRootCommand(cmd) {
-            log('EXEC su -c: ' + cmd);
-            if (hasRootBridge()) {
-                try {
-                    const out = window.AndroidRoot.exec(cmd);
-                    log('OUT: ' + (out || 'OK'));
-                } catch (e) {
-                    log('ROOT ERR: ' + e.message);
-                }
+        function openGithubRoot() {
+            const repo = (localStorage.getItem('gh_repo') || '').trim();
+            const url = repo ? `https://github.com/${repo}` : 'https://github.com';
+            if (window.AndroidRoot && typeof window.AndroidRoot.exec === 'function') {
+                const cmd = `am start -a android.intent.action.VIEW -d "${url}"`;
+                log('ROOT OPEN: ' + cmd);
+                window.AndroidRoot.exec(cmd);
             } else {
-                log('SIMULATED (يحتاج بناء APK مع الجسر)');
+                window.open(url, '_blank');
             }
         }
 
         function startOverlayService() {
             if (window.AndroidRoot && typeof window.AndroidRoot.startOverlay === 'function') {
-                const res = window.AndroidRoot.startOverlay();
-                log('OVERLAY: ' + res);
+                log('OVERLAY: ' + window.AndroidRoot.startOverlay());
             } else {
-                log('WARN: الخدمة العائمة تتطلب بناء التطبيق عبر GitHub Actions.');
+                log('WARN: جسر الأيقونة العائمة غير متاح في هذا السياق.');
             }
         }
 
-        function speak(text) {
-            if ('speechSynthesis' in window) {
-                const u = new SpeechSynthesisUtterance(text);
-                u.lang = 'ar-SA';
-                window.speechSynthesis.speak(u);
+        async function copySources() {
+            try {
+                await navigator.clipboard.writeText(sourcesEl.textContent);
+                log('✓ تم نسخ الأكواد إلى الحافظة.');
+            } catch (e) {
+                log('COPY ERR: ' + e.message);
             }
         }
 
-        async function createOrUpdateGithubFile(path, content, message) {
+        async function pushFileToGithub(path, content, message) {
             const token = localStorage.getItem('gh_token') || '';
             const repo = localStorage.getItem('gh_repo') || '';
-            if (!token || !repo) {
-                log('ERR: أدخل GitHub Token والمستودع أولاً.');
-                return;
-            }
+            if (!token || !repo) { log('ERR: أدخل Token و repo أولاً.'); return false; }
+
             const cleanPath = String(path).replace(/^\/+/, '');
             const url = `https://api.github.com/repos/${repo}/contents/${cleanPath}`;
-            let sha = undefined;
+            let sha;
 
-            try {
-                const check = await fetch(url, {
-                    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' }
-                });
-                if (check.ok) {
-                    const existing = await check.json();
-                    sha = existing.sha;
-                }
+            const check = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' } });
+            if (check.ok) sha = (await check.json()).sha;
 
-                const base64Content = btoa(unescape(encodeURIComponent(String(content))));
-                const putRes = await fetch(url, {
-                    method: 'PUT',
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                        Accept: 'application/vnd.github+json',
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ message, content: base64Content, ...(sha ? { sha } : {}) })
-                });
-
-                if (putRes.ok) {
-                    log('GitHub OK: تم حفظ ' + cleanPath);
-                    speak('تم حفظ الملف في جيت هب بنجاح.');
-                } else {
-                    log('GitHub ERR: ' + putRes.status);
-                    speak('حدث خطأ أثناء الاتصال بجيت هب.');
-                }
-            } catch (e) {
-                log('GitHub EXCEPTION: ' + e.message);
-            }
+            const base64 = btoa(unescape(encodeURIComponent(String(content))));
+            const res = await fetch(url, {
+                method: 'PUT',
+                headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message, content: base64, ...(sha ? { sha } : {}) })
+            });
+            if (!res.ok) { log(`GitHub ERR (${cleanPath}): ${res.status}`); return false; }
+            log(`GitHub OK: تم رفع ${cleanPath}`);
+            return true;
         }
 
-        async function processVoiceCommand(userText) {
-            transcriptEl.value = userText;
-            log('User -> ' + userText);
+        async function triggerWorkflowIfConfigured() {
+            const token = localStorage.getItem('gh_token') || '';
+            const repo = localStorage.getItem('gh_repo') || '';
+            const wf = (localStorage.getItem('gh_workflow') || '').trim();
+            if (!token || !repo || !wf) return;
 
+            const url = `https://api.github.com/repos/${repo}/actions/workflows/${encodeURIComponent(wf)}/dispatches`;
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ref: 'main' })
+            });
+            log(res.ok ? `Workflow OK: تم تشغيل ${wf}` : `Workflow ERR: ${res.status}`);
+        }
+
+        async function runBuildAndPush() {
+            const userPrompt = promptEl.value.trim();
             const geminiKey = localStorage.getItem('gemini_key') || '';
-            if (!geminiKey) {
-                log('ERR: يرجى إدخال Gemini API Key.');
-                speak('يرجى إدخال مفتاح جيمني');
-                return;
-            }
+            if (!userPrompt) { log('ERR: اكتب طلب البناء أولاً.'); return; }
+            if (!geminiKey) { log('ERR: أدخل Gemini API Key.'); return; }
 
-            const prompt = `
-أنت المحرك الذكي لتطبيق أندرويد يملك صلاحية Root (uid=0).
-استمع لطلب المستخدم وحوّله بدقة إلى JSON التالي (بدون شرح أو markdown):
-{
-  "reply": "رد صوتي قصير للمستخدم بالعربية",
-  "action": "none | shell | github_file",
-  "cmd": "أمر Root كامل عند action=shell",
-  "path": "مسار الملف المطلوب عند action=github_file",
-  "content": "محتوى الملف البرمجي الكامل عند action=github_file"
-}
-
-طلب المستخدم: ${userText}
+            log('AI Generating project files...');
+            const instruction = `
+أنت مولّد مشاريع برمجية. أعد JSON فقط بدون markdown بالصيغة:
+{"summary":"ملخص قصير","files":[{"path":"مسار/ملف","content":"محتوى كامل"}]}
+المطلوب: ${userPrompt}
 `;
-
             try {
-                log('AI Processing...');
                 const res = await fetch(
                     `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`,
                     {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: instruction }] }],
+                            generationConfig: { responseMimeType: 'application/json' }
+                        })
                     }
                 );
                 const data = await res.json();
-                const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-                const cleanJson = rawText.replace(/```json|```/g, '').trim();
-                const plan = JSON.parse(cleanJson);
+                const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+                const parsed = JSON.parse(raw);
+                lastGeneratedFiles = Array.isArray(parsed.files) ? parsed.files : [];
 
-                if (plan.reply) {
-                    log('AI Reply: ' + plan.reply);
-                    speak(plan.reply);
+                sourcesEl.textContent = lastGeneratedFiles
+                    .map(f => `=== ${f.path} ===\n${f.content}`)
+                    .join('\n\n') || raw;
+
+                let okCount = 0;
+                for (const f of lastGeneratedFiles) {
+                    if (f.path && typeof f.content === 'string') {
+                        const ok = await pushFileToGithub(f.path, f.content, `AI build: ${f.path}`);
+                        if (ok) okCount++;
+                    }
                 }
-
-                if (plan.action === 'shell' && plan.cmd) {
-                    runRootCommand(plan.cmd);
-                } else if (plan.action === 'github_file' && plan.path) {
-                    await createOrUpdateGithubFile(plan.path, plan.content || '', 'Update by ala ladj AI');
+                log(`DONE: تم رفع ${okCount}/${lastGeneratedFiles.length} ملف.`);
+                if (okCount > 0) {
+                    await triggerWorkflowIfConfigured();
+                    openGithubRoot();
                 }
             } catch (e) {
-                log('AI ERR: ' + e.message);
-                speak('تعذر استيعاب الطلب، حاول مجدداً.');
+                log('BUILD ERR: ' + e.message);
             }
         }
 
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        let recognition = null;
-        let isListening = false;
-        let keepListening = false;
-        let restartTimer = null;
-
-        function scheduleRestart() {
-            clearTimeout(restartTimer);
-            if (!keepListening || !recognition) return;
-            restartTimer = setTimeout(() => {
-                if (!keepListening || isListening) return;
-                try { recognition.start(); } catch (_) {}
-            }, 500);
-        }
+        let recognition = null, isListening = false;
 
         if (SpeechRecognition) {
             recognition = new SpeechRecognition();
@@ -273,43 +227,20 @@
             recognition.continuous = false;
             recognition.interimResults = false;
 
-            recognition.onstart = () => {
-                isListening = true;
-                orb.classList.add('listening');
-                micBtn.innerHTML = 'جاري<br>الاستماع...';
+            recognition.onstart = () => { isListening = true; orb.classList.add('listening'); micBtn.innerHTML = 'جاري<br>الاستماع...'; };
+            recognition.onresult = (e) => {
+                const text = e.results[0][0].transcript;
+                promptEl.value = text;
+                log('Voice -> ' + text);
             };
+            recognition.onerror = (e) => { log('Speech ERR: ' + e.error); isListening = false; orb.classList.remove('listening'); micBtn.innerHTML = 'اضغط<br>وتحدث'; };
+            recognition.onend = () => { isListening = false; orb.classList.remove('listening'); micBtn.innerHTML = 'اضغط<br>وتحدث'; };
 
-            recognition.onresult = (event) => {
-                const transcript = event.results[0][0].transcript;
-                processVoiceCommand(transcript);
-            };
-
-            recognition.onerror = (event) => {
-                log('Speech ERR: ' + event.error);
-                if (event.error === 'not-allowed') keepListening = false;
-            };
-
-            recognition.onend = () => {
-                isListening = false;
-                orb.classList.remove('listening');
-                micBtn.innerHTML = 'اضغط<br>وتحدث';
-                scheduleRestart();
-            };
-        } else {
-            log('WARN: المتصفح لا يدعم التعرف الصوتي.');
-        }
-
-        micBtn.addEventListener('click', () => {
-            if (!recognition) return;
-            if (keepListening || isListening) {
-                keepListening = false;
-                clearTimeout(restartTimer);
-                recognition.stop();
-            } else {
-                keepListening = true;
+            micBtn.addEventListener('click', () => {
+                if (isListening) { recognition.stop(); return; }
                 try { recognition.start(); } catch (e) { log('START ERR: ' + e.message); }
-            }
-        });
+            });
+        }
     </script>
 </body>
 </html>
