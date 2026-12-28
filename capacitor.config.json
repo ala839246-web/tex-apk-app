@@ -1,8 +1,5 @@
 {
-  "appId": "com.alaladj.texapp",
-  "appName": "ala ladj",
-  "webDir": "www",
-  "server": {
-    "androidScheme": "https"
-  }
+  "appId": "com.example.app",
+  "appName": "TexApp",
+  "webDir": "www"
 }
