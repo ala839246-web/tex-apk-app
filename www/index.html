@@ -318,37 +318,51 @@
             const repoInput = (localStorage.getItem('gh-repo') || '').trim();
             const wf = (localStorage.getItem('gh-workflow') || '').trim();
             const gKey = (localStorage.getItem('gemini-key') || '').trim();
-            const prompt = document.getElementById('prompt').value.trim();
+            const prompt = (document.getElementById('prompt')?.value || '').trim();
 
-            if (!gKey) { log('ERR: أدخل Gemini API Key'); return; }
-            if (!prompt) { log('ERR: اكتب أمر البناء'); return; }
-
-            setOverlay('بدء الإنجاز', true);
-            if (openAfter && (!token || !repoInput)) {
-                openNewRepoRoot(user, '');
+            if (!gKey) {
+                log('ERR: أدخل Gemini API Key في الإعدادات ثم اضغط حفظ.');
+                return;
+            }
+            if (!prompt) {
+                log('ERR: اكتب أمر البناء أولاً.');
+                return;
             }
 
+            setOverlay('بدء الإنجاز', true);
             try {
-                const res = await fetch(
-                    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(gKey)}`,
-                    {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            contents: [{
-                                parts: [{
-                                    text: `أعد JSON فقط بالصيغة {"files":[{"path":"...","content":"..."}]} للمطلوب: ${prompt}`
-                                }]
-                            }],
-                            generationConfig: { responseMimeType: 'application/json' }
-                        })
-                    }
-                );
+                const endpoint =
+                    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(gKey)}`;
+
+                const res = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [{
+                                text: `أعد JSON فقط بالصيغة {"files":[{"path":"...","content":"..."}]} للمطلوب: ${prompt}`
+                            }]
+                        }],
+                        generationConfig: { responseMimeType: 'application/json' }
+                    })
+                });
+
+                if (!res.ok) {
+                    throw new Error(`Gemini HTTP ${res.status}`);
+                }
+
                 const json = await res.json();
-                const parsed = JSON.parse(json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+                const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+                const parsed = JSON.parse(rawText);
                 const files = Array.isArray(parsed.files) ? parsed.files : [];
-                const bundled = files.map(f => `=== ${f.path} ===\n${f.content}`).join('\n\n');
-                sources.textContent = bundled || 'لا توجد ملفات';
+                if (!files.length) {
+                    throw new Error('لم يرجع API أي ملفات');
+                }
+
+                const bundled = files
+                    .map(f => `=== ${f.path} ===\n${f.content}`)
+                    .join('\n\n');
+                sources.textContent = bundled;
 
                 setOverlay('نسخ الأكواد', true);
                 await copyGeneratedCode(bundled);
@@ -363,6 +377,8 @@
                     }
                     await triggerWorkflowIfConfigured(token, fullRepo, wf);
                     if (openAfter) openNewRepoRoot(user, fullRepo);
+                } else if (openAfter) {
+                    openNewRepoRoot(user, '');
                 }
 
                 setOverlay('اكتمل الإنجاز', false);
