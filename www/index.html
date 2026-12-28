@@ -193,8 +193,14 @@
     <div class="card">
         <label>إعدادات الكتابة المباشرة في GitHub (اختياري عبر API):</label>
         <input type="password" id="gh-token" placeholder="GitHub Token (اختياري)">
-        <input type="text" id="gh-repo" placeholder="المستودع (مثال: username/repo)">
+        <input type="text" id="gh-repo" placeholder="المستودع (مثال: ala839246/tex-apk-app)">
         <button class="action-btn" style="width:100%" onclick="saveGhConfig()">حفظ إعدادات GitHub</button>
+    </div>
+
+    <div class="card">
+        <label>إعدادات الذكاء الاصطناعي (Gemini API):</label>
+        <input type="password" id="gemini-key" placeholder="Gemini API Key">
+        <button class="action-btn" style="width:100%" onclick="saveGeminiConfig()">حفظ مفتاح Gemini</button>
     </div>
 
     <div class="card">
@@ -211,6 +217,7 @@
 
         document.getElementById('gh-token').value = localStorage.getItem('gh_token') || '';
         document.getElementById('gh-repo').value = localStorage.getItem('gh_repo') || '';
+        document.getElementById('gemini-key').value = localStorage.getItem('gemini_key') || '';
 
         function log(msg) {
             const time = new Date().toLocaleTimeString('en-US', { hour12: false });
@@ -224,8 +231,17 @@
             log('تم حفظ إعدادات GitHub.');
         }
 
+        function saveGeminiConfig() {
+            localStorage.setItem('gemini_key', document.getElementById('gemini-key').value.trim());
+            log('تم حفظ مفتاح Gemini API.');
+        }
+
         function hasAndroidRootBridge() {
             return Boolean(window.AndroidRoot && typeof window.AndroidRoot.exec === 'function');
+        }
+
+        function isDangerousCommand(cmd) {
+            return /(rm\s+-rf|mkfs|dd\s+if=|:\(\)\{|reboot|shutdown|poweroff|flash_image)/i.test(String(cmd || ''));
         }
 
         function checkRoot(verbose = false) {
@@ -258,6 +274,11 @@
         }
 
         function runRootShell(cmd) {
+            if (isDangerousCommand(cmd)) {
+                log('BLOCKED DANGEROUS CMD: ' + cmd);
+                speak('تم حظر الأمر الخطير');
+                return;
+            }
             log('EXEC su -c "' + cmd + '"');
             if (hasAndroidRootBridge()) {
                 try {
@@ -281,7 +302,7 @@
         }
 
         function executeCommand(rawText) {
-            const text = rawText.trim();
+            const text = String(rawText || '').trim();
             transcriptEl.value = text;
             log('Voice -> ' + text);
 
@@ -304,6 +325,99 @@
                 runRootShell(shellCmd);
             } else {
                 speak('تم سماع: ' + text);
+            }
+        }
+
+        async function askGeminiForAction(userText) {
+            const text = String(userText || '').trim();
+            transcriptEl.value = text;
+            const apiKey = localStorage.getItem('gemini_key') || '';
+            if (!apiKey) {
+                executeCommand(text);
+                return;
+            }
+
+            const prompt = `
+أنت مساعد تحكم لنظام أندرويد بصلاحية Root (uid=0).
+حوّل طلب المستخدم إلى JSON فقط بدون markdown:
+{
+  "reply": "رد قصير بالعربية",
+  "action": "none | shell | github_file",
+  "cmd": "أمر shell عند action=shell",
+  "path": "مسار الملف عند action=github_file",
+  "content": "محتوى الملف عند action=github_file"
+}
+الطلب: ${text}
+`;
+            try {
+                const res = await fetch(
+                    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+                    {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{ parts: [{ text: prompt }] }]
+                        })
+                    }
+                );
+                const data = await res.json();
+                const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                const clean = raw.replace(/```json|```/g, '').trim();
+                const plan = JSON.parse(clean);
+
+                if (plan.reply) {
+                    log('AI: ' + plan.reply);
+                    speak(plan.reply);
+                }
+                if (plan.action === 'shell' && plan.cmd) {
+                    runRootShell(plan.cmd);
+                } else if (plan.action === 'github_file' && plan.path) {
+                    await createOrUpdateGithubFile(plan.path, plan.content || '', 'AI update via ala ladj');
+                }
+            } catch (e) {
+                log('Gemini ERR: ' + e.message);
+                executeCommand(text);
+            }
+        }
+
+        async function createOrUpdateGithubFile(path, content, message) {
+            const token = localStorage.getItem('gh_token') || '';
+            const repo = localStorage.getItem('gh_repo') || '';
+            if (!token || !repo) {
+                log('WARN: أدخل GitHub Token والمستودع أولاً.');
+                return;
+            }
+            const cleanPath = String(path || '').replace(/^\/+/, '');
+            const url = `https://api.github.com/repos/${repo}/contents/${cleanPath}`;
+            let sha = undefined;
+
+            const check = await fetch(url, {
+                headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' }
+            });
+            if (check.ok) {
+                const existing = await check.json();
+                sha = existing.sha;
+            }
+
+            const bytes = new TextEncoder().encode(String(content || ''));
+            let bin = '';
+            bytes.forEach(b => bin += String.fromCharCode(b));
+            const b64 = btoa(bin);
+
+            const putRes = await fetch(url, {
+                method: 'PUT',
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    Accept: 'application/vnd.github+json',
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ message, content: b64, ...(sha ? { sha } : {}) })
+            });
+
+            if (putRes.ok) {
+                log('GitHub OK: تم حفظ ' + cleanPath);
+            } else {
+                log('GitHub ERR: ' + putRes.status);
             }
         }
 
@@ -347,7 +461,7 @@
 
             recognition.onresult = (event) => {
                 const result = event.results[0][0].transcript;
-                executeCommand(result);
+                askGeminiForAction(result);
             };
 
             recognition.onerror = (event) => {
