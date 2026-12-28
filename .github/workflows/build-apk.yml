@@ -56,13 +56,15 @@ jobs:
                   print("Updated:", p)
           EOF
 
-      - name: Inject RootBridge in MainActivity
+      - name: Optional script patch
         run: |
-          if [ -f scripts/inject_root.py ]; then
-            python3 scripts/inject_root.py
-          else
-            echo "scripts/inject_root.py not found, skipping optional patch"
-          fi
+          for candidate in "scripts/inject_root.py" "scripts/patch_android.py" "البرامج النصية/inject_root.py" "البرامج النصية/patch_android.py"; do
+            if [ -f "$candidate" ]; then
+              echo "Running $candidate"
+              python3 "$candidate"
+              break
+            fi
+          done
 
       - name: Build Debug APK
         run: |
