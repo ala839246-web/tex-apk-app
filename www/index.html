@@ -154,7 +154,7 @@
             <button class="btn" onclick="launchAgent(true)">فتح GitHub (Root) 🚀</button>
             <button class="btn" onclick="launchAgent(false)">توليد ورفع API ⚡</button>
         </div>
-        <button class="btn" style="margin-top:8px" onclick="setOverlay('⚡ جاهز', false)">تفعيل الأيقونة العائمة ⚡</button>
+        <button class="btn" style="margin-top:8px" onclick="requestOverlayAndReady()">تفعيل الأيقونة العائمة ⚡</button>
     </div>
 
     <div class="card">
@@ -209,8 +209,22 @@
             orb.classList.toggle('busy', !!busy);
             log(`STATE: ${label}`);
             if (window.AndroidRoot && typeof window.AndroidRoot.setOverlayState === 'function') {
-                window.AndroidRoot.setOverlayState(label, !!busy);
+                try {
+                    window.AndroidRoot.setOverlayState(label, !!busy);
+                    log('✓ تم إرسال حالة الأيقونة إلى AndroidRoot.');
+                } catch (e) {
+                    log('ERR Overlay Bridge: ' + e.message);
+                }
+            } else {
+                log('WARN: AndroidRoot.setOverlayState غير متوفر في هذا WebView.');
             }
+        }
+
+        function requestOverlayAndReady() {
+            if (window.AndroidRoot && typeof window.AndroidRoot.requestOverlayPermission === 'function') {
+                try { window.AndroidRoot.requestOverlayPermission(); } catch (_) {}
+            }
+            setOverlay('⚡ جاهز', false);
         }
 
         function saveCfg() {
@@ -328,10 +342,7 @@
                         'Content-Type': 'application/json',
                         'x-goog-api-key': apiKey
                     },
-                    body: JSON.stringify({
-                        model,
-                        input: systemPrompt
-                    })
+                    body: JSON.stringify({ model, input: systemPrompt })
                 });
                 if (res.ok) {
                     const data = await res.json();
@@ -363,14 +374,8 @@
             const apiKey = (document.getElementById('gemini-key')?.value || localStorage.getItem('gemini-key') || '').trim();
             const prompt = (document.getElementById('prompt')?.value || '').trim();
 
-            if (!apiKey) {
-                log('ERR: أدخل API Key في الإعدادات ثم اضغط حفظ.');
-                return;
-            }
-            if (!prompt) {
-                log('ERR: اكتب أمر البناء أولاً.');
-                return;
-            }
+            if (!apiKey) { log('ERR: أدخل API Key في الإعدادات ثم اضغط حفظ.'); return; }
+            if (!prompt) { log('ERR: اكتب أمر البناء أولاً.'); return; }
 
             setOverlay('بدء الإنجاز', true);
             try {
@@ -447,34 +452,24 @@
         let recognition = null;
         let isListening = false;
 
-        if (SpeechRecognition) {
-            recognition = new SpeechRecognition();
-            recognition.lang = 'ar-DZ';
-            recognition.continuous = false;
-            recognition.interimResults = false;
+        function resetMicUI() {
+            isListening = false;
+            orb.classList.remove('listening');
+            micBtn.innerHTML = 'اضغط<br>وتحدث';
+        }
 
-            recognition.onstart = () => {
-                isListening = true;
-                orb.classList.add('listening');
-                micBtn.innerHTML = 'جاري<br>الاستماع...';
-            };
-            recognition.onresult = (e) => {
-                const text = e.results[0][0].transcript;
-                document.getElementById('prompt').value = text;
-                log('Voice -> ' + text);
-            };
-            recognition.onerror = (e) => {
-                log('Speech ERR: ' + e.error);
-                isListening = false;
-                orb.classList.remove('listening');
-                micBtn.innerHTML = 'اضغط<br>وتحدث';
-            };
-            recognition.onend = () => {
-                isListening = false;
-                orb.classList.remove('listening');
-                micBtn.innerHTML = 'اضغط<br>وتحدث';
-            };
-
-            micBtn.addEventListener('click', () => {
-                if (isListening) { recognition.stop(); return; }
-                try { recognition.start(); } catch (e) { log('START ERR: ' + e.message); }
+        micBtn.addEventListener('click', async () => {
+            if (isListening && recognition) {
+                recognition.stop();
+                return;
+            }
+            if (window.AndroidRoot && typeof window.AndroidRoot.requestMicPermission === 'function') {
+                try { window.AndroidRoot.requestMicPermission(); } catch (_) {}
+            }
+            if (!SpeechRecognition) {
+                log('ERR: SpeechRecognition غير مدعوم في هذا WebView. اكتب الأمر يدوياً.');
+                return;
+            }
+            try {
+                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    c
